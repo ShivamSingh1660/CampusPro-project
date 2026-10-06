@@ -30,7 +30,7 @@ const sidebarItems = [
   { name: "Preparation", href: "/preparation", icon: BookOpen },
   { name: "Coding", href: "/coding", icon: Code2 },
   { name: "Aptitude", href: "/aptitude", icon: Target },
-  { name: "Resume Builder", href: "#", icon: FileBadge2 },
+  { name: "Resume Builder", href: "/resume", icon: FileBadge2 },
   { name: "Mock Interview", href: "#", icon: Users },
   { name: "Analytics", href: "#", icon: BarChart3 },
   { name: "Calendar", href: "#", icon: Calendar },

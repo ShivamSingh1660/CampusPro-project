@@ -134,3 +134,27 @@
     @apply bg-surface/80 backdrop-blur-md border border-border/50;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  
+  html, body, #__next, .flex.h-screen, .overflow-hidden, .overflow-y-auto, main, div, .app-shell-container {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    background-color: white !important;
+    color: black !important;
+  }
+
+  /* Force light theme colors on all elements during print to avoid dark mode bleed */
+  * {
+    color-scheme: light !important;
+  }
+}
