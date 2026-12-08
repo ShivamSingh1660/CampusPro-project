@@ -8,7 +8,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import type { Application } from "@/features/applications/types/application"
 import { CompanyAvatar } from "@/features/jobs/components/CompanyAvatar"
 import type { Job } from "@/features/jobs/types/job"
-import { calculateSkillMatchScore } from "@/features/jobs/utils/jobCalculations"
+import {
+  calculateJobRelevanceScore,
+  type ProfileMatchCriteria,
+} from "@/features/jobs/utils/jobCalculations"
 import { cn } from "@/lib/utils"
 import {
   formatCompensation,
@@ -32,6 +35,7 @@ interface JobCardProps {
   isSaved: boolean
   application?: Application
   studentSkills: string[]
+  profileMatchCriteria?: ProfileMatchCriteria
   isApplying?: boolean
   onToggleSave: (job: Job) => void
   onApply: (job: Job) => void
@@ -42,13 +46,18 @@ export function JobCard({
   isSaved,
   application,
   studentSkills,
+  profileMatchCriteria,
   isApplying = false,
   onToggleSave,
   onApply,
 }: JobCardProps) {
   const { score, matchedSkills } = React.useMemo(
-    () => calculateSkillMatchScore(job.skills, studentSkills),
-    [job.skills, studentSkills]
+    () =>
+      calculateJobRelevanceScore(
+        job,
+        profileMatchCriteria ?? { skills: studentSkills }
+      ),
+    [job, profileMatchCriteria, studentSkills]
   )
 
   const matchedSet = React.useMemo(
@@ -89,7 +98,7 @@ export function JobCard({
                     className="bg-primary/10 text-primary border-primary/20 text-[11px] font-medium gap-1"
                   >
                     <Sparkles className="h-3 w-3" />
-                    {score}% skill match
+                    {score}% match
                   </Badge>
                 )}
               </div>

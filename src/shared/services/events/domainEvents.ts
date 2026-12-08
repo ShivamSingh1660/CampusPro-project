@@ -9,6 +9,10 @@ export interface DomainEventMap {
   "jobs:viewed": { userId: string; jobId: string }
   "interviews:practiceChanged": { userId: string; questionId: string }
   "interviews:checklistChanged": { userId: string; applicationId: string }
+  "profile:changed": { userId: string }
+  "coding:changed": { userId: string; problemId: number }
+  "aptitude:changed": { userId: string; sessionId: string }
+  "preparation:changed": { userId: string }
 }
 
 export type DomainEventName = keyof DomainEventMap

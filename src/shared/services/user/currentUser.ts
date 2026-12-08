@@ -1,77 +1,67 @@
+import type { EmploymentType, WorkMode } from "@/features/jobs/types/job"
+import {
+  DEFAULT_DEMO_USER_ID,
+  localProfileRepository,
+} from "@/features/profile/services/profileRepository"
 import type { User } from "@/lib/api/auth"
-import { STORAGE_KEYS, versionedStorage } from "@/shared/services/storage/versionedStorage"
 
 /**
- * Current user and student skill context abstraction.
- * Aligns with the existing User shape in src/lib/api/auth.ts and Profile defaults
- * so authenticated user context can drop in seamlessly later.
+ * Current user and student profile context abstraction.
+ * Reads directly from the single shared UserProfile source of truth in
+ * LocalProfileRepository (STORAGE_KEYS.USER_PROFILE_CONTEXT), so Profile edits,
+ * Jobs relevance, Applications, Interviews, and Dashboard stay unified.
  */
 export interface StudentProfileContext extends User {
   skills: string[]
   preferredRole?: string
   preferredLocation?: string
+  desiredRoles: string[]
+  preferredLocations: string[]
+  preferredWorkModes: WorkMode[]
+  preferredEmploymentTypes: EmploymentType[]
   isDemo: boolean
 }
 
-const DEMO_USER_PROFILE: StudentProfileContext = {
-  id: "123",
-  name: "Alex Student",
-  email: "alex@college.edu",
-  setupCompleted: true,
-  skills: ["React", "Node.js", "Next.js", "TypeScript"],
-  preferredRole: "Frontend Engineer",
-  preferredLocation: "Remote",
-  isDemo: true,
-}
-
-const USER_CONTEXT_VERSION = 1
-
-function validateProfileContext(raw: unknown): Partial<StudentProfileContext> | null {
-  if (typeof raw !== "object" || raw === null) return null
-  const record = raw as Record<string, unknown>
-
-  const skills = Array.isArray(record.skills)
-    ? record.skills.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
-    : undefined
-
-  return {
-    id: typeof record.id === "string" && record.id.trim() ? record.id : undefined,
-    name: typeof record.name === "string" && record.name.trim() ? record.name : undefined,
-    email: typeof record.email === "string" && record.email.trim() ? record.email : undefined,
-    skills,
-    preferredRole: typeof record.preferredRole === "string" ? record.preferredRole : undefined,
-    preferredLocation:
-      typeof record.preferredLocation === "string" ? record.preferredLocation : undefined,
-  }
-}
-
 export function getCurrentUserContext(): StudentProfileContext {
-  const { data } = versionedStorage.read<Partial<StudentProfileContext>>(
-    STORAGE_KEYS.USER_PROFILE_CONTEXT,
-    USER_CONTEXT_VERSION,
-    validateProfileContext,
-    {}
-  )
+  const profile = localProfileRepository.readSync(DEFAULT_DEMO_USER_ID)
+  const skillNames = profile.skills.map((s) => s.name)
 
   return {
-    ...DEMO_USER_PROFILE,
-    ...data,
-    skills: data.skills && data.skills.length > 0 ? data.skills : DEMO_USER_PROFILE.skills,
+    id: profile.userId,
+    name: profile.personalInfo.fullName,
+    email: profile.personalInfo.email,
+    phone: profile.personalInfo.phone || undefined,
+    setupCompleted: true,
+    skills: skillNames,
+    preferredRole: profile.careerPreferences.desiredRoles[0],
+    preferredLocation: profile.careerPreferences.preferredLocations[0],
+    desiredRoles: profile.careerPreferences.desiredRoles,
+    preferredLocations: profile.careerPreferences.preferredLocations,
+    preferredWorkModes: profile.careerPreferences.workModes,
+    preferredEmploymentTypes: profile.careerPreferences.employmentTypes,
     isDemo: true,
   }
 }
 
-export function saveStudentSkillsContext(skills: string[]): void {
-  const cleanSkills = Array.from(
+export async function saveStudentSkillsContext(skills: string[]): Promise<void> {
+  const current = localProfileRepository.readSync(DEFAULT_DEMO_USER_ID)
+  const cleanNames = Array.from(
     new Set(skills.map((s) => s.trim()).filter((s) => s.length > 0))
   )
-  const current = getCurrentUserContext()
-  versionedStorage.write(STORAGE_KEYS.USER_PROFILE_CONTEXT, USER_CONTEXT_VERSION, {
-    id: current.id,
-    name: current.name,
-    email: current.email,
-    skills: cleanSkills,
-    preferredRole: current.preferredRole,
-    preferredLocation: current.preferredLocation,
+  const existingByName = new Map(
+    current.skills.map((s) => [s.name.toLowerCase(), s])
+  )
+
+  const nextSkills = cleanNames.map((name, idx) => {
+    const existing = existingByName.get(name.toLowerCase())
+    if (existing) return existing
+    return {
+      id: `sk_${Date.now().toString(36)}_${idx}`,
+      name,
+      category: "Technical" as const,
+      proficiency: "Intermediate" as const,
+    }
   })
+
+  await localProfileRepository.update(DEFAULT_DEMO_USER_ID, { skills: nextSkills })
 }

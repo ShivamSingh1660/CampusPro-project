@@ -82,3 +82,93 @@ export function calculateSkillMatchScore(
   const score = Math.round((matchedSkills.length / jobSkills.length) * 100)
   return { score, matchedSkills }
 }
+
+export interface ProfileMatchCriteria {
+  skills: string[]
+  desiredRoles?: string[]
+  preferredLocations?: string[]
+  preferredWorkModes?: WorkMode[]
+  preferredEmploymentTypes?: EmploymentType[]
+}
+
+export interface JobRelevanceResult {
+  score: number
+  matchedSkills: string[]
+  matchedReasons: string[]
+}
+
+/**
+ * Computes job relevance (0–100) from shared user profile data:
+ * - Skills overlap: up to 55 pts
+ * - Desired role alignment: up to 20 pts
+ * - Preferred work mode: 10 pts
+ * - Preferred location (or Remote match): 10 pts
+ * - Preferred employment type: 5 pts
+ */
+export function calculateJobRelevanceScore(
+  job: Job,
+  criteria: ProfileMatchCriteria
+): JobRelevanceResult {
+  const matchedReasons: string[] = []
+  const { matchedSkills } = calculateSkillMatchScore(job.skills, criteria.skills)
+
+  let score = 0
+  if (job.skills.length > 0 && matchedSkills.length > 0) {
+    score += Math.round((matchedSkills.length / job.skills.length) * 55)
+    matchedReasons.push(`${matchedSkills.length} skill match`)
+  }
+
+  const desiredRoles = (criteria.desiredRoles ?? [])
+    .map((r) => r.trim().toLowerCase())
+    .filter(Boolean)
+  if (desiredRoles.length > 0) {
+    const titleLower = job.title.toLowerCase()
+    const descLower = job.description.toLowerCase()
+    const roleMatch = desiredRoles.some((role) => {
+      if (titleLower.includes(role)) return true
+      const tokens = role.split(/\s+/).filter((t) => t.length >= 3)
+      return (
+        tokens.length > 0 &&
+        tokens.some((token) => titleLower.includes(token) || descLower.includes(token))
+      )
+    })
+    if (roleMatch) {
+      score += 20
+      matchedReasons.push("Desired role")
+    }
+  }
+
+  const preferredWorkModes = criteria.preferredWorkModes ?? []
+  if (preferredWorkModes.includes(job.workMode)) {
+    score += 10
+    matchedReasons.push(job.workMode)
+  }
+
+  const preferredLocations = (criteria.preferredLocations ?? [])
+    .map((l) => l.trim().toLowerCase())
+    .filter(Boolean)
+  if (preferredLocations.length > 0) {
+    const jobLoc = job.location.trim().toLowerCase()
+    const locMatch = preferredLocations.some(
+      (loc) =>
+        jobLoc.includes(loc) ||
+        loc.includes(jobLoc) ||
+        (loc === "remote" && job.workMode === "Remote")
+    )
+    if (locMatch) {
+      score += 10
+      matchedReasons.push("Preferred location")
+    }
+  }
+
+  const preferredTypes = criteria.preferredEmploymentTypes ?? []
+  if (preferredTypes.includes(job.employmentType)) {
+    score += 5
+  }
+
+  return {
+    score: Math.min(100, score),
+    matchedSkills,
+    matchedReasons,
+  }
+}

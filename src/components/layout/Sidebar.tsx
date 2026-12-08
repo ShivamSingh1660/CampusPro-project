@@ -32,14 +32,14 @@ export const sidebarItems = [
   { name: "Aptitude", href: "/aptitude", icon: Target },
   { name: "Resume Builder", href: "/resume", icon: FileBadge2 },
   { name: "Interviews", href: "/interviews", icon: Users },
-  { name: "Analytics", href: "#", icon: BarChart3 },
+  { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Calendar", href: "#", icon: Calendar },
   { name: "Bookmarks", href: "#", icon: Bookmark },
   { name: "AI Assistant", href: "#", icon: Bot },
 ]
 
 export const bottomItems = [
-  { name: "Profile", href: "#", icon: User },
+  { name: "Profile", href: "/profile", icon: User },
   { name: "Settings", href: "#", icon: Settings },
 ]
 
@@ -102,19 +102,27 @@ export function Sidebar() {
 
       <div className="border-t border-border/40 p-4">
         <nav className="space-y-1">
-          {bottomItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground group"
-              )}
-              title={collapsed ? item.name : undefined}
-            >
-              <item.icon className="h-5 w-5 shrink-0 group-hover:text-foreground" />
-              {!collapsed && <span>{item.name}</span>}
-            </Link>
-          ))}
+          {bottomItems.map((item) => {
+            const isActive =
+              item.href !== "#" &&
+              (pathname === item.href || pathname.startsWith(`${item.href}/`))
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors group",
+                  isActive
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+                title={collapsed ? item.name : undefined}
+              >
+                <item.icon className={cn("h-5 w-5 shrink-0", isActive ? "text-primary" : "group-hover:text-foreground")} />
+                {!collapsed && <span>{item.name}</span>}
+              </Link>
+            )
+          })}
         </nav>
         
         <button

@@ -124,16 +124,27 @@ export function Header() {
             </div>
             <div className="border-t border-border/40 p-4">
               <nav className="space-y-1">
-                {bottomItems.map((item) => (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  >
-                    <item.icon className="h-5 w-5 shrink-0" />
-                    <span>{item.name}</span>
-                  </Link>
-                ))}
+                {bottomItems.map((item) => {
+                  const isActive =
+                    item.href !== "#" &&
+                    (pathname === item.href || pathname.startsWith(`${item.href}/`))
+                  return (
+                    <Link
+                      key={item.name}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      )}
+                    >
+                      <item.icon className="h-5 w-5 shrink-0" />
+                      <span>{item.name}</span>
+                    </Link>
+                  )
+                })}
               </nav>
             </div>
           </aside>

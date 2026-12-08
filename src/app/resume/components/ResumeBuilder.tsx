@@ -6,8 +6,10 @@ import { sampleResumeData } from '../data/sample';
 import { ResumePreview } from './preview/ResumePreview';
 import { ResumeEditor } from './editor/ResumeEditor';
 import { toast } from 'sonner';
-import { Printer, RefreshCcw, FileText, Settings, Download } from 'lucide-react';
+import { Printer, RefreshCcw, FileText, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { profileService } from '@/features/profile/services/profileService';
+import { mergeProfileIntoResume } from '@/features/profile/services/resumeProfileBridge';
 
 export function ResumeBuilder() {
   const [data, setData] = useState<ResumeData>(initialResumeData);
@@ -42,6 +44,24 @@ export function ResumeBuilder() {
   const loadSample = () => {
     setData(sampleResumeData);
     toast.success('Loaded sample resume data');
+  };
+
+  const syncFromProfile = async () => {
+    try {
+      const profile = await profileService.getProfile();
+      const { nextResume, addedSkillsCount, addedEducation } = mergeProfileIntoResume(data, profile);
+      setData(nextResume);
+      const extras: string[] = [];
+      if (addedSkillsCount > 0) extras.push(`${addedSkillsCount} skill(s) added`);
+      if (addedEducation) extras.push('education added');
+      toast.success('Synced contact & skills from Profile', {
+        description: extras.length > 0
+          ? `Existing resume sections preserved (${extras.join(', ')}).`
+          : 'Existing resume sections and edits were preserved.',
+      });
+    } catch {
+      toast.error('Could not load Profile data for sync.');
+    }
   };
 
   const resetResume = () => {
@@ -92,6 +112,10 @@ export function ResumeBuilder() {
             </button>
           </div>
 
+          <Button variant="outline" size="sm" onClick={syncFromProfile} title="Sync contact & skills from Profile">
+            <UserCheck className="w-4 h-4 sm:mr-2 text-primary" />
+            <span className="hidden sm:inline">Sync Profile</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={loadSample} className="hidden sm:flex">
             Load Sample
           </Button>

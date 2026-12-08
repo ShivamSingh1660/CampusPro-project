@@ -116,10 +116,14 @@ export function useJobsWorkspace() {
     const unsubSaved = domainEvents.subscribe("savedJobs:changed", () => {
       void syncSaved()
     })
+    const unsubProfile = domainEvents.subscribe("profile:changed", () => {
+      setUserContext(getCurrentUserContext())
+    })
 
     return () => {
       unsubApps()
       unsubSaved()
+      unsubProfile()
     }
   }, [])
 
@@ -137,8 +141,15 @@ export function useJobsWorkspace() {
   }, [applications])
 
   const filteredJobs = React.useMemo(
-    () => filterAndSortJobs(jobs, filters, savedJobIdSet, userContext.skills),
-    [jobs, filters, savedJobIdSet, userContext.skills]
+    () =>
+      filterAndSortJobs(jobs, filters, savedJobIdSet, {
+        skills: userContext.skills,
+        desiredRoles: userContext.desiredRoles,
+        preferredLocations: userContext.preferredLocations,
+        preferredWorkModes: userContext.preferredWorkModes,
+        preferredEmploymentTypes: userContext.preferredEmploymentTypes,
+      }),
+    [jobs, filters, savedJobIdSet, userContext]
   )
 
   const availableLocations = React.useMemo(() => getUniqueLocations(jobs), [jobs])

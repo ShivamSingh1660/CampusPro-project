@@ -12,6 +12,7 @@ import {
   ListOrdered
 } from "lucide-react"
 import { MOCK_APTITUDE_QUESTIONS, AptitudeQuestion } from "@/lib/mock-aptitude"
+import { aptitudeProgressService } from "@/features/analytics/services/analyticsService"
 
 function PracticeContent() {
   const searchParams = useSearchParams()
@@ -89,6 +90,53 @@ function PracticeContent() {
     const totalTime = isTimed ? (1800 - timeLeft) : timeSpent
     setTimeSpent(totalTime)
     setSessionState("results")
+
+    let correct = 0
+    let incorrect = 0
+    let unanswered = 0
+    const topicMap = new Map<string, { attempted: number; correct: number; incorrect: number }>()
+
+    questions.forEach((q) => {
+      const userAns = answers[q.id]
+      const topicStat = topicMap.get(q.topic) ?? { attempted: 0, correct: 0, incorrect: 0 }
+      if (userAns === undefined) {
+        unanswered++
+      } else {
+        topicStat.attempted++
+        if (userAns === q.correctAnswer) {
+          correct++
+          topicStat.correct++
+        } else {
+          incorrect++
+          topicStat.incorrect++
+        }
+      }
+      topicMap.set(q.topic, topicStat)
+    })
+
+    const attempted = correct + incorrect
+    const accuracy = attempted > 0 ? Math.round((correct / attempted) * 1000) / 10 : 0
+
+    void aptitudeProgressService.recordCompletedSession({
+      category:
+        categoryParam === "Quantitative Aptitude" ||
+        categoryParam === "Logical Reasoning" ||
+        categoryParam === "Verbal Ability"
+          ? categoryParam
+          : "Mixed",
+      mode: modeParam === "timed" ? "timed" : modeParam === "mixed" ? "mixed" : "category",
+      totalQuestions: questions.length,
+      attempted,
+      correct,
+      incorrect,
+      unanswered,
+      accuracy,
+      timeSpentSeconds: totalTime,
+      topicBreakdown: Array.from(topicMap.entries()).map(([topic, stats]) => ({
+        topic,
+        ...stats,
+      })),
+    })
   }
 
   const resetSession = () => {

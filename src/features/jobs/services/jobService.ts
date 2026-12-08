@@ -29,12 +29,15 @@ import { recentlyViewedRepository } from "@/features/jobs/services/recentlyViewe
 import { savedJobRepository } from "@/features/jobs/services/savedJobRepository"
 import type { Job, JobFilterState, SavedJob } from "@/features/jobs/types/job"
 import {
-  calculateSkillMatchScore,
+  calculateJobRelevanceScore,
   getJobsByEmploymentType,
   getJobsByWorkMode,
   getTotalActiveOpportunities,
   getTotalSavedJobs,
+  type ProfileMatchCriteria,
 } from "@/features/jobs/utils/jobCalculations"
+import { profileRepository } from "@/features/profile/services/profileRepository"
+import { calculateProfileCompletion } from "@/features/profile/utils/profileCalculations"
 import { getCurrentUserContext } from "@/shared/services/user/currentUser"
 import { getAnnualizedSalary } from "@/shared/utils/formatters"
 
@@ -51,6 +54,8 @@ export interface DashboardJobsSummary {
   nextInterview: ScheduledInterview | null
   practicedQuestionsCount: number
   interviewPrepCompletionPercent: number
+  profileCompletionPercentage: number
+  profileName: string
   offerRate: number
   rejectionRate: number
   recentUpdatesCount: number
@@ -89,8 +94,11 @@ export function filterAndSortJobs(
   jobs: Job[],
   filters: JobFilterState,
   savedJobIds: Set<string>,
-  studentSkills: string[]
+  studentProfileOrSkills: string[] | ProfileMatchCriteria
 ): Job[] {
+  const matchCriteria: ProfileMatchCriteria = Array.isArray(studentProfileOrSkills)
+    ? { skills: studentProfileOrSkills }
+    : studentProfileOrSkills
   const query = filters.search.trim().toLowerCase()
 
   const filtered = jobs.filter((job) => {
@@ -152,8 +160,8 @@ export function filterAndSortJobs(
     }
 
     if (filters.sortBy === "relevance") {
-      const aMatch = calculateSkillMatchScore(a.skills, studentSkills).score
-      const bMatch = calculateSkillMatchScore(b.skills, studentSkills).score
+      const aMatch = calculateJobRelevanceScore(a, matchCriteria).score
+      const bMatch = calculateJobRelevanceScore(b, matchCriteria).score
       if (bMatch !== aMatch) return bMatch - aMatch
       return Date.parse(b.postedAt) - Date.parse(a.postedAt)
     }
@@ -217,6 +225,7 @@ export const jobService = {
       recentlyViewed,
       practiceRecords,
       checklists,
+      userProfile,
     ] = await Promise.all([
       jobRepository.getAll(),
       savedJobRepository.getAllByUser(userId),
@@ -224,7 +233,9 @@ export const jobService = {
       recentlyViewedRepository.getByUser(userId, 4),
       interviewPracticeRepository.getAllByUser(userId),
       interviewChecklistRepository.getAllByUser(userId),
+      profileRepository.getByUserId(userId),
     ])
+    const profileCompletion = calculateProfileCompletion(userProfile)
 
     const jobs = allJobs.filter((job) => job.isActive)
     const allJobsById = new Map(allJobs.map((job) => [job.id, job]))
@@ -276,6 +287,8 @@ export const jobService = {
         INTERVIEW_PREP_QUESTIONS.length,
         practiceRecords
       ),
+      profileCompletionPercentage: profileCompletion.percentage,
+      profileName: userProfile.personalInfo.fullName,
       offerRate: getOfferRate(applications, { excludeWithdrawn: true }),
       rejectionRate: getRejectionRate(applications, { excludeWithdrawn: true }),
       recentUpdatesCount,

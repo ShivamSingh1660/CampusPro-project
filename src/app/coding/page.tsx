@@ -1,8 +1,9 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import { MOCK_PROBLEMS } from "@/lib/mock-problems"
+import { codingProgressService } from "@/features/analytics/services/analyticsService"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -25,6 +26,23 @@ export default function CodingPracticePage() {
   // Local state for bookmarks and solved status so UI works
   const [problems, setProblems] = useState(MOCK_PROBLEMS)
 
+  useEffect(() => {
+    let active = true
+    void codingProgressService.getUserRecords().then((records) => {
+      if (!active || records.length === 0) return
+      const byId = new Map(records.map((r) => [r.problemId, r]))
+      setProblems((prev) =>
+        prev.map((p) => {
+          const saved = byId.get(p.id)
+          return saved ? { ...p, solved: saved.solved } : p
+        })
+      )
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const toggleBookmark = (id: number, e: React.MouseEvent) => {
     e.preventDefault();
     setProblems(problems.map(p => p.id === id ? { ...p, bookmarked: !p.bookmarked } : p));
@@ -32,6 +50,10 @@ export default function CodingPracticePage() {
 
   const toggleSolved = (id: number, e: React.MouseEvent) => {
     e.preventDefault();
+    const target = problems.find(p => p.id === id);
+    if (target) {
+      void codingProgressService.recordSolvedToggle(target, !target.solved);
+    }
     setProblems(problems.map(p => p.id === id ? { ...p, solved: !p.solved } : p));
   }
 

@@ -12,7 +12,8 @@ import type { Application } from "@/features/applications/types/application"
 import { CompanyAvatar } from "@/features/jobs/components/CompanyAvatar"
 import { jobService } from "@/features/jobs/services/jobService"
 import type { Job } from "@/features/jobs/types/job"
-import { calculateSkillMatchScore } from "@/features/jobs/utils/jobCalculations"
+import { calculateJobRelevanceScore } from "@/features/jobs/utils/jobCalculations"
+import { domainEvents } from "@/shared/services/events/domainEvents"
 import { cn } from "@/lib/utils"
 import { getCurrentUserContext } from "@/shared/services/user/currentUser"
 import {
@@ -48,7 +49,13 @@ interface JobDetailsViewProps {
 }
 
 export function JobDetailsView({ jobId }: JobDetailsViewProps) {
-  const userContext = React.useMemo(() => getCurrentUserContext(), [])
+  const [userContext, setUserContext] = React.useState(() => getCurrentUserContext())
+
+  React.useEffect(() => {
+    return domainEvents.subscribe("profile:changed", () => {
+      setUserContext(getCurrentUserContext())
+    })
+  }, [])
   const [job, setJob] = React.useState<Job | null>(null)
   const [isSaved, setIsSaved] = React.useState(false)
   const [application, setApplication] = React.useState<Application | null>(null)
@@ -172,10 +179,13 @@ export function JobDetailsView({ jobId }: JobDetailsViewProps) {
     )
   }
 
-  const { score, matchedSkills } = calculateSkillMatchScore(
-    job.skills,
-    userContext.skills
-  )
+  const { score, matchedSkills } = calculateJobRelevanceScore(job, {
+    skills: userContext.skills,
+    desiredRoles: userContext.desiredRoles,
+    preferredLocations: userContext.preferredLocations,
+    preferredWorkModes: userContext.preferredWorkModes,
+    preferredEmploymentTypes: userContext.preferredEmploymentTypes,
+  })
   const matchedSet = new Set(matchedSkills.map((s) => s.toLowerCase()))
   const compensation = formatCompensation(
     job.salaryMin,

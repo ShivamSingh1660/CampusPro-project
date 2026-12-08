@@ -365,6 +365,13 @@ export function JobsDiscoveryPage() {
                   isSaved={savedJobIdSet.has(job.id)}
                   application={applicationsByJobId.get(job.id)}
                   studentSkills={userContext.skills}
+                  profileMatchCriteria={{
+                    skills: userContext.skills,
+                    desiredRoles: userContext.desiredRoles,
+                    preferredLocations: userContext.preferredLocations,
+                    preferredWorkModes: userContext.preferredWorkModes,
+                    preferredEmploymentTypes: userContext.preferredEmploymentTypes,
+                  }}
                   isApplying={applyingJobId === job.id}
                   onToggleSave={toggleSave}
                   onApply={applyToJob}

@@ -12,6 +12,9 @@ export const STORAGE_KEYS = {
   USER_PROFILE_CONTEXT: "campuspro:user_profile_context:v1",
   INTERVIEW_PRACTICE: "campuspro:interview_practice:v1",
   INTERVIEW_CHECKLISTS: "campuspro:interview_checklists:v1",
+  CODING_ACTIVITY: "campuspro:coding_activity:v1",
+  APTITUDE_SESSIONS: "campuspro:aptitude_sessions:v1",
+  PREPARATION_PROGRESS: "campuspro:preparation_progress:v1",
 } as const
 
 export interface VersionedEnvelope<T> {

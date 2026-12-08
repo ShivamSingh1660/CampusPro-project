@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { MOCK_PROBLEMS, Problem } from "@/lib/mock-problems"
+import { codingProgressService } from "@/features/analytics/services/analyticsService"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { 
@@ -34,6 +35,7 @@ export default function ProblemDetailPage() {
   const nextProblem = currentIndex < MOCK_PROBLEMS.length - 1 ? MOCK_PROBLEMS[currentIndex + 1] : null
 
   useEffect(() => {
+    let active = true
     const p = MOCK_PROBLEMS.find(p => p.slug === slug)
     if (p) {
       setProblem(p)
@@ -43,6 +45,14 @@ export default function ProblemDetailPage() {
       setSolved(p.solved)
       setActiveTestCase(0)
       setExecutionResult(null)
+      void codingProgressService.getUserRecords().then((records) => {
+        if (!active) return
+        const existing = records.find((r) => r.problemId === p.id)
+        if (existing) setSolved(existing.solved)
+      })
+    }
+    return () => {
+      active = false
     }
   }, [slug])
 
@@ -56,9 +66,10 @@ export default function ProblemDetailPage() {
     setCode(problem.starterCode[lang] || "")
   }
 
-  const handleRunCode = () => {
+  const handleRunCode = (action: "run" | "submitted" = "run") => {
     setIsExecuting(true)
     setExecutionResult(null)
+    void codingProgressService.recordCodeAttempt(problem, action)
     // Fake execution delay
     setTimeout(() => {
       setIsExecuting(false)
@@ -116,7 +127,11 @@ export default function ProblemDetailPage() {
             variant="ghost" 
             size="icon" 
             className={`h-8 w-8 ${solved ? 'text-success' : 'text-muted-foreground'}`}
-            onClick={() => setSolved(!solved)}
+            onClick={() => {
+              const next = !solved;
+              setSolved(next);
+              void codingProgressService.recordSolvedToggle(problem, next);
+            }}
             title={solved ? "Mark as unsolved" : "Mark as solved"}
           >
             {solved ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
@@ -211,11 +226,11 @@ export default function ProblemDetailPage() {
               </select>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" className="h-7 text-white/70 hover:text-white hover:bg-white/10" onClick={handleRunCode} disabled={isExecuting}>
+              <Button size="sm" variant="ghost" className="h-7 text-white/70 hover:text-white hover:bg-white/10" onClick={() => handleRunCode("run")} disabled={isExecuting}>
                 {isExecuting ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Play className="h-3 w-3 mr-1.5" />}
                 Run Code
               </Button>
-              <Button size="sm" className="h-7 bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-sm" onClick={handleRunCode} disabled={isExecuting}>
+              <Button size="sm" className="h-7 bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-sm" onClick={() => handleRunCode("submitted")} disabled={isExecuting}>
                 <Send className="h-3 w-3 mr-1.5" />
                 Submit
               </Button>

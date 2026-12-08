@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react"
 import Link from "next/link"
+import { analyticsService } from "@/features/analytics/services/analyticsService"
+import type { FullAnalyticsReport } from "@/features/analytics/utils/analyticsCalculations"
 import { jobService, type DashboardJobsSummary } from "@/features/jobs/services/jobService"
 import { domainEvents } from "@/shared/services/events/domainEvents"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,14 +27,21 @@ export default function DashboardPage() {
 
   const [bookmarkedJobs, setBookmarkedJobs] = useState<number[]>([]);
   const [jobsSummary, setJobsSummary] = useState<DashboardJobsSummary | null>(null);
+  const [analyticsReport, setAnalyticsReport] = useState<FullAnalyticsReport | null>(null);
 
   useEffect(() => {
     let active = true;
 
     async function loadSummary() {
       try {
-        const summary = await jobService.getDashboardIntegrationSummary();
-        if (active) setJobsSummary(summary);
+        const [summary, report] = await Promise.all([
+          jobService.getDashboardIntegrationSummary(),
+          analyticsService.getAnalyticsReport(),
+        ]);
+        if (active) {
+          setJobsSummary(summary);
+          setAnalyticsReport(report);
+        }
       } catch {
         // Keep safe initial metrics if storage read fails
       }
@@ -51,6 +60,18 @@ export default function DashboardPage() {
     const unsubChecklist = domainEvents.subscribe("interviews:checklistChanged", () => {
       void loadSummary();
     });
+    const unsubProfile = domainEvents.subscribe("profile:changed", () => {
+      void loadSummary();
+    });
+    const unsubCoding = domainEvents.subscribe("coding:changed", () => {
+      void loadSummary();
+    });
+    const unsubAptitude = domainEvents.subscribe("aptitude:changed", () => {
+      void loadSummary();
+    });
+    const unsubPrep = domainEvents.subscribe("preparation:changed", () => {
+      void loadSummary();
+    });
 
     return () => {
       active = false;
@@ -58,6 +79,10 @@ export default function DashboardPage() {
       unsubSaved();
       unsubPractice();
       unsubChecklist();
+      unsubProfile();
+      unsubCoding();
+      unsubAptitude();
+      unsubPrep();
     };
   }, []);
 
@@ -78,13 +103,26 @@ export default function DashboardPage() {
       {/* Welcome Section */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-heading tracking-tight">Good afternoon, Alex! 👋</h1>
+          <h1 className="text-3xl font-bold font-heading tracking-tight">
+            Good afternoon, {jobsSummary?.profileName ? jobsSummary.profileName.split(" ")[0] : "Alex"}! 👋
+          </h1>
           <p className="text-muted-foreground mt-1">Ready to take the next step in your career journey?</p>
         </div>
-        <div className="flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-full border border-border">
-          <Activity className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">Profile 85% Complete</span>
-          <Link href="/dashboard/profile" className="text-primary font-semibold text-sm hover:underline ml-2">Complete</Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-full border border-border">
+            <Activity className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium">
+              Profile {jobsSummary?.profileCompletionPercentage ?? 0}% Complete
+            </span>
+            <Link href="/profile" className="text-primary font-semibold text-sm hover:underline ml-2">
+              {jobsSummary && jobsSummary.profileCompletionPercentage >= 100 ? "View" : "Complete"}
+            </Link>
+          </div>
+          <Link href="/analytics">
+            <Button variant="outline" size="sm" className="rounded-full">
+              View Analytics
+            </Button>
+          </Link>
         </div>
       </div>
 
@@ -114,8 +152,12 @@ export default function DashboardPage() {
         />
         <MetricCard 
           title="Coding Problems" 
-          value="145" 
-          trend="+12 this week" 
+          value={String(analyticsReport?.coding.problemsSolved ?? 0)} 
+          trend={
+            analyticsReport?.coding.hasRecordedData
+              ? `${analyticsReport.coding.problemsAttempted} attempted • ${analyticsReport.coding.accuracyPercentage ?? 0}% accuracy`
+              : "No coding attempts recorded yet"
+          } 
           icon={<Code2 className="h-5 w-5 text-primary" />} 
         />
         <MetricCard 
