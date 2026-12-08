@@ -23,22 +23,22 @@ import {
   Target
 } from "lucide-react"
 
-const sidebarItems = [
+export const sidebarItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Jobs & Internships", href: "#", icon: Briefcase },
-  { name: "Applications", href: "#", icon: FileText },
+  { name: "Jobs & Internships", href: "/jobs", icon: Briefcase },
+  { name: "Applications", href: "/applications", icon: FileText },
   { name: "Preparation", href: "/preparation", icon: BookOpen },
   { name: "Coding", href: "/coding", icon: Code2 },
   { name: "Aptitude", href: "/aptitude", icon: Target },
   { name: "Resume Builder", href: "/resume", icon: FileBadge2 },
-  { name: "Mock Interview", href: "#", icon: Users },
+  { name: "Interviews", href: "/interviews", icon: Users },
   { name: "Analytics", href: "#", icon: BarChart3 },
   { name: "Calendar", href: "#", icon: Calendar },
   { name: "Bookmarks", href: "#", icon: Bookmark },
   { name: "AI Assistant", href: "#", icon: Bot },
 ]
 
-const bottomItems = [
+export const bottomItems = [
   { name: "Profile", href: "#", icon: User },
   { name: "Settings", href: "#", icon: Settings },
 ]
@@ -73,7 +73,10 @@ export function Sidebar() {
       <div className="flex-1 overflow-y-auto py-4 scrollbar-hide">
         <nav className="space-y-1 px-3">
           {sidebarItems.map((item) => {
-            const isActive = pathname === item.href
+            const isActive =
+              item.href !== "#" &&
+              (pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`)))
             return (
               <Link
                 key={item.name}

@@ -1,7 +1,9 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import Link from "next/link"
+import { jobService, type DashboardJobsSummary } from "@/features/jobs/services/jobService"
+import { domainEvents } from "@/shared/services/events/domainEvents"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -22,6 +24,42 @@ export default function DashboardPage() {
   ]);
 
   const [bookmarkedJobs, setBookmarkedJobs] = useState<number[]>([]);
+  const [jobsSummary, setJobsSummary] = useState<DashboardJobsSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadSummary() {
+      try {
+        const summary = await jobService.getDashboardIntegrationSummary();
+        if (active) setJobsSummary(summary);
+      } catch {
+        // Keep safe initial metrics if storage read fails
+      }
+    }
+
+    void loadSummary();
+    const unsubApps = domainEvents.subscribe("applications:changed", () => {
+      void loadSummary();
+    });
+    const unsubSaved = domainEvents.subscribe("savedJobs:changed", () => {
+      void loadSummary();
+    });
+    const unsubPractice = domainEvents.subscribe("interviews:practiceChanged", () => {
+      void loadSummary();
+    });
+    const unsubChecklist = domainEvents.subscribe("interviews:checklistChanged", () => {
+      void loadSummary();
+    });
+
+    return () => {
+      active = false;
+      unsubApps();
+      unsubSaved();
+      unsubPractice();
+      unsubChecklist();
+    };
+  }, []);
 
   const toggleTask = (id: number) => {
     setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
@@ -54,14 +92,24 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard 
           title="Applications" 
-          value="12" 
-          trend="3 pending responses" 
+          value={String(jobsSummary?.totalApplicationsCount ?? 0)} 
+          trend={
+            jobsSummary && jobsSummary.totalApplicationsCount > 0
+              ? `${jobsSummary.applicationCountByStatus.Applied} applied • ${jobsSummary.applicationCountByStatus["Under Review"]} under review`
+              : "No applications recorded yet"
+          } 
           icon={<Briefcase className="h-5 w-5 text-info" />} 
         />
         <MetricCard 
           title="Interviews" 
-          value="2" 
-          trend="Next in 3 days" 
+          value={String(jobsSummary?.upcomingInterviewsCount ?? 0)} 
+          trend={
+            jobsSummary?.nextInterview
+              ? `Next: ${jobsSummary.nextInterview.companyName} • ${jobsSummary.interviewsThisWeekCount} this week`
+              : jobsSummary && jobsSummary.interviewCount > 0
+              ? `${jobsSummary.interviewCount} awaiting date • ${jobsSummary.interviewPrepCompletionPercent}% prep`
+              : `${jobsSummary?.interviewPrepCompletionPercent ?? 0}% prep completed`
+          } 
           icon={<CalendarIcon className="h-5 w-5 text-warning" />} 
         />
         <MetricCard 
@@ -131,7 +179,9 @@ export default function DashboardPage() {
             <CardHeader className="pb-4">
               <div className="flex justify-between items-center">
                 <CardTitle>Recommended Jobs & Internships</CardTitle>
-                <Button variant="outline" size="sm">Browse All</Button>
+                <Link href="/jobs">
+                  <Button variant="outline" size="sm">Browse All</Button>
+                </Link>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
