@@ -46,7 +46,7 @@ export const sidebarItems = [
 
 export const bottomItems = [
   { name: "Profile", href: "/profile", icon: User },
-  { name: "Settings", href: "#", icon: Settings },
+  { name: "Settings", href: "/settings", icon: Settings },
 ]
 
 export function Sidebar() {

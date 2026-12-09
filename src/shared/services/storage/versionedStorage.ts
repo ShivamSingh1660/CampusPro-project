@@ -22,6 +22,7 @@ export const STORAGE_KEYS = {
   COMPANY_PREP: "campuspro:company_prep:v1",
   STUDY_SESSIONS: "campuspro:study_sessions:v1",
   CALENDAR_REMINDERS: "campuspro:calendar_reminders:v1",
+  USER_SETTINGS: "campuspro:user_settings:v1",
 } as const
 
 export interface VersionedEnvelope<T> {

@@ -8,20 +8,80 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { sidebarItems, bottomItems } from "@/components/layout/Sidebar"
+import { calendarService } from "@/features/calendar/services/calendarService"
+import type { UnifiedCalendarEvent } from "@/features/calendar/types/calendar"
+import { settingsService } from "@/features/settings/services/settingsService"
+import { filterCalendarAlertsBySettings } from "@/features/settings/utils/settingsCalculations"
+import { domainEvents } from "@/shared/services/events/domainEvents"
 import { cn } from "@/lib/utils"
 
 export function Header() {
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+  const [notifOpen, setNotifOpen] = React.useState(false)
+  const [alerts, setAlerts] = React.useState<UnifiedCalendarEvent[]>([])
+  const [inAppEnabled, setInAppEnabled] = React.useState(true)
+
+  const refreshAlerts = React.useCallback(async () => {
+    try {
+      const [settings, agenda] = await Promise.all([
+        settingsService.getUserSettings(),
+        calendarService.getDashboardSummary(),
+      ])
+      setInAppEnabled(settings.notifications.inAppEnabled)
+      const combined = [...agenda.overdueEvents, ...agenda.todayEvents.filter((e) => !e.isCompleted)]
+      setAlerts(filterCalendarAlertsBySettings(combined, settings).slice(0, 6))
+    } catch {
+      // Safe fallback when reading local storage
+    }
+  }, [])
 
   React.useEffect(() => {
-    if (!mobileMenuOpen) return
+    let active = true
+
+    async function loadInitialAlerts() {
+      try {
+        const [settings, agenda] = await Promise.all([
+          settingsService.getUserSettings(),
+          calendarService.getDashboardSummary(),
+        ])
+        if (!active) return
+        setInAppEnabled(settings.notifications.inAppEnabled)
+        const combined = [
+          ...agenda.overdueEvents,
+          ...agenda.todayEvents.filter((e) => !e.isCompleted),
+        ]
+        setAlerts(filterCalendarAlertsBySettings(combined, settings).slice(0, 6))
+      } catch {
+        // Safe fallback when reading local storage
+      }
+    }
+
+    void loadInitialAlerts()
+    const unsubs = [
+      domainEvents.subscribe("settings:changed", () => void refreshAlerts()),
+      domainEvents.subscribe("applications:changed", () => void refreshAlerts()),
+      domainEvents.subscribe("studySessions:changed", () => void refreshAlerts()),
+      domainEvents.subscribe("reminders:changed", () => void refreshAlerts()),
+      domainEvents.subscribe("mockTest:sessionChanged", () => void refreshAlerts()),
+    ]
+    return () => {
+      active = false
+      unsubs.forEach((u) => u())
+    }
+  }, [refreshAlerts])
+
+  React.useEffect(() => {
+    if (!mobileMenuOpen && !notifOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileMenuOpen(false)
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false)
+        setNotifOpen(false)
+      }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [mobileMenuOpen])
+  }, [mobileMenuOpen, notifOpen])
 
   return (
     <>
@@ -51,16 +111,95 @@ export function Header() {
           </form>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 relative">
           <ThemeToggle />
-          <button className="relative rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
-            <Bell className="h-5 w-5" />
-            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
-          </button>
-          <Avatar className="h-8 w-8 cursor-pointer border border-border">
-            <AvatarImage src="https://github.com/shadcn.png" alt="@student" />
-            <AvatarFallback>ST</AvatarFallback>
-          </Avatar>
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Open notifications"
+              aria-expanded={notifOpen}
+              onClick={() => setNotifOpen((p) => !p)}
+              className="relative rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+            >
+              <Bell className="h-5 w-5" />
+              {inAppEnabled && alerts.length > 0 && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+              )}
+            </button>
+
+            {notifOpen && (
+              <div
+                role="dialog"
+                aria-label="In-app notifications"
+                className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl border border-border bg-surface p-3.5 shadow-xl z-50 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    In-App Alerts ({alerts.length})
+                  </span>
+                  <Link
+                    href="/settings"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-[11px] font-medium text-primary hover:underline"
+                  >
+                    Preferences
+                  </Link>
+                </div>
+
+                {!inAppEnabled ? (
+                  <p className="text-xs text-muted-foreground py-2">
+                    In-app alerts are disabled in Settings.
+                  </p>
+                ) : alerts.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {alerts.map((ev) => (
+                      <Link
+                        key={ev.id}
+                        href={ev.href ?? "/calendar"}
+                        onClick={() => setNotifOpen(false)}
+                        className="block rounded-lg border border-border/70 bg-background/60 p-2.5 hover:border-primary/40 transition-colors"
+                      >
+                        <p className="text-xs font-semibold text-foreground truncate">
+                          {ev.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {ev.statusLabel} • {ev.timeLabel}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground py-2">
+                    No active due alerts matching your notification filters.
+                  </p>
+                )}
+
+                <div className="border-t border-border/60 pt-2 flex justify-between items-center text-[11px]">
+                  <Link
+                    href="/calendar"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-primary font-medium hover:underline"
+                  >
+                    Open Calendar
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Link href="/profile" aria-label="Open Profile">
+            <Avatar className="h-8 w-8 cursor-pointer border border-border">
+              <AvatarImage src="https://github.com/shadcn.png" alt="@student" />
+              <AvatarFallback>ST</AvatarFallback>
+            </Avatar>
+          </Link>
         </div>
       </header>
 

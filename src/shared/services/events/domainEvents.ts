@@ -19,6 +19,7 @@ export interface DomainEventMap {
   "companies:changed": { userId: string; companyId: string }
   "studySessions:changed": { userId: string; sessionId: string }
   "reminders:changed": { userId: string; reminderId: string }
+  "settings:changed": { userId: string }
 }
 
 export type DomainEventName = keyof DomainEventMap
