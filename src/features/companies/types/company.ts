@@ -33,6 +33,7 @@ export interface UserCompanyPrepRecord {
   userId: string
   companyId: string
   bookmarked: boolean
+  bookmarkedAt?: string
   explored: boolean
   status: CompanyPrepStatus
   checklistCompletedKeys: string[]

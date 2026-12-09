@@ -20,6 +20,17 @@ export interface RecordCodingActionInput {
 export interface CodingProgressRepository {
   getAllByUser(userId: string): Promise<CodingProblemRecord[]>
   recordAction(input: RecordCodingActionInput): Promise<CodingProblemRecord>
+  setBookmarked(
+    userId: string,
+    problem: {
+      problemId: number
+      slug: string
+      title: string
+      difficulty: Difficulty
+      topics: string[]
+    },
+    bookmarked: boolean
+  ): Promise<CodingProblemRecord>
 }
 
 const CODING_STORAGE_VERSION = 1
@@ -147,6 +158,63 @@ export class LocalCodingProgressRepository implements CodingProgressRepository {
     domainEvents.emit("coding:changed", {
       userId: input.userId,
       problemId: input.problemId,
+    })
+
+    return record
+  }
+
+  async setBookmarked(
+    userId: string,
+    problem: {
+      problemId: number
+      slug: string
+      title: string
+      difficulty: Difficulty
+      topics: string[]
+    },
+    bookmarked: boolean
+  ): Promise<CodingProblemRecord> {
+    const existingList = this.readAll()
+    const existing = existingList.find(
+      (item) => item.userId === userId && item.problemId === problem.problemId
+    )
+    const now = new Date().toISOString()
+
+    const record: CodingProblemRecord = existing
+      ? {
+          ...existing,
+          slug: problem.slug,
+          title: problem.title,
+          difficulty: problem.difficulty,
+          topics: problem.topics,
+          bookmarked,
+          bookmarkedAt: bookmarked ? existing.bookmarkedAt ?? now : undefined,
+          updatedAt: now,
+        }
+      : {
+          id: createStableId("code"),
+          userId,
+          problemId: problem.problemId,
+          slug: problem.slug,
+          title: problem.title,
+          difficulty: problem.difficulty,
+          topics: problem.topics,
+          solved: false,
+          attemptsCount: 0,
+          lastAction: "unsolved",
+          bookmarked,
+          bookmarkedAt: bookmarked ? now : undefined,
+          updatedAt: now,
+        }
+
+    const nextList = existing
+      ? existingList.map((item) => (item.id === record.id ? record : item))
+      : [record, ...existingList]
+
+    this.writeAll(nextList)
+    domainEvents.emit("coding:changed", {
+      userId,
+      problemId: problem.problemId,
     })
 
     return record

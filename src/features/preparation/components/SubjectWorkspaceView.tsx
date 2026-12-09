@@ -48,6 +48,7 @@ export function SubjectWorkspaceView({ subjectId }: SubjectWorkspaceViewProps) {
     saveTopicProgress,
     toggleRevision,
     quickSetStatus,
+    toggleTopicBookmark,
   } = usePreparationHub()
 
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -398,6 +399,9 @@ export function SubjectWorkspaceView({ subjectId }: SubjectWorkspaceViewProps) {
           isSaving={isSaving}
           onClose={() => setSelectedTopicId(null)}
           onSave={saveTopicProgress}
+          onToggleBookmark={(next) =>
+            toggleTopicBookmark(selectedTopic, subject, next)
+          }
         />
       )}
     </div>

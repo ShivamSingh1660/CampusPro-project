@@ -203,6 +203,34 @@ export function usePreparationHub() {
     [records, saveTopicProgress]
   )
 
+  const toggleTopicBookmark = React.useCallback(
+    async (
+      topic: PreparationTopic,
+      subject: PreparationSubject,
+      nextBookmarked: boolean
+    ) => {
+      try {
+        await preparationService.setTopicBookmarked(
+          topic,
+          subject,
+          nextBookmarked,
+          userContext.id
+        )
+        await refresh()
+        toast.success(
+          nextBookmarked
+            ? `Saved "${topic.name}" to Bookmarks`
+            : `Removed "${topic.name}" from Bookmarks`
+        )
+      } catch (err) {
+        toast.error("Could not update topic bookmark", {
+          description: err instanceof Error ? err.message : "Please try again.",
+        })
+      }
+    },
+    [refresh, userContext.id]
+  )
+
   return {
     userContext,
     subjects: PREPARATION_SUBJECTS,
@@ -220,5 +248,6 @@ export function usePreparationHub() {
     saveTopicProgress,
     toggleRevision,
     quickSetStatus,
+    toggleTopicBookmark,
   }
 }

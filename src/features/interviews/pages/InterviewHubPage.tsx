@@ -52,6 +52,7 @@ export function InterviewHubPage() {
     updateScheduledInterview,
     saveQuestionPractice,
     toggleChecklistItem,
+    toggleQuestionBookmark,
   } = useInterviewHub()
 
   const [selectedApplicationId, setSelectedApplicationId] = React.useState<string | null>(
@@ -271,6 +272,7 @@ export function InterviewHubPage() {
             completionPercent={metrics.practiceCompletionPercent}
             isSaving={isSaving}
             onSavePractice={saveQuestionPractice}
+            onToggleBookmark={toggleQuestionBookmark}
           />
         </>
       )}

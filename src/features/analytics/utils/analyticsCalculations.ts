@@ -59,6 +59,11 @@ import {
   computeCompanyAnalyticsSummary,
   type CompanyAnalyticsSummary,
 } from "@/features/companies/utils/companyCalculations"
+import type { BookmarksAnalyticsSummary } from "@/features/bookmarks/types/bookmark"
+import {
+  assembleUnifiedBookmarks,
+  computeBookmarksSummary,
+} from "@/features/bookmarks/utils/bookmarkCalculations"
 import type { UserProfile } from "@/features/profile/types/profile"
 import { calculateProfileCompletion } from "@/features/profile/utils/profileCalculations"
 import type { Difficulty, Problem } from "@/lib/mock-problems"
@@ -172,6 +177,7 @@ export interface FullAnalyticsReport {
   mockTests: MockTestAnalyticsSummary
   communication: CommunicationAnalyticsSummary
   companies: CompanyAnalyticsSummary
+  bookmarks: BookmarksAnalyticsSummary
   career: CareerAnalyticsSummary
   weeklyActivity: {
     hasActivity: boolean
@@ -737,6 +743,16 @@ export function buildFullAnalyticsReport(params: {
     applications: params.applications,
     jobs: params.jobs,
   })
+  const unifiedBookmarks = assembleUnifiedBookmarks({
+    jobs: params.jobs,
+    savedJobs: params.savedJobs,
+    companies: companyCatalog,
+    companyPreps: params.companyPrepRecords ?? [],
+    prepRecords: params.preparationRecords,
+    interviewPracticeRecords: params.practiceRecords,
+    codingRecords: params.codingRecords,
+  })
+  const bookmarks = computeBookmarksSummary(unifiedBookmarks)
   const career = computeCareerAnalytics({
     jobs: params.jobs,
     savedJobs: params.savedJobs,
@@ -781,6 +797,7 @@ export function buildFullAnalyticsReport(params: {
     mockTests,
     communication,
     companies,
+    bookmarks,
     career,
     weeklyActivity,
     timeline: timeline.slice(0, 15),

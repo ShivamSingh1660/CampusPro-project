@@ -41,6 +41,7 @@ export function CommunicationPracticePage() {
     saveSelfIntroduction,
     syncSelfIntroToHrQuestion,
     saveExercise,
+    toggleQuestionBookmark,
     refresh,
   } = useCommunicationWorkspace()
 
@@ -243,6 +244,7 @@ export function CommunicationPracticePage() {
           practiceByQuestionId={practiceByQuestionId}
           isSaving={isSaving}
           onSavePractice={saveQuestionPractice}
+          onToggleBookmark={toggleQuestionBookmark}
         />
       )}
 

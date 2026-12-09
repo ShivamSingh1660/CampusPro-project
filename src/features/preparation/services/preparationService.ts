@@ -92,6 +92,22 @@ export class PreparationService {
       revisionNotes: existing?.revisionNotes,
     })
   }
+
+  async setTopicBookmarked(
+    topic: PreparationTopic,
+    subject: PreparationSubject,
+    bookmarked: boolean,
+    userId = getCurrentUserContext().id
+  ): Promise<PreparationProgressRecord> {
+    return this.repo.setTopicBookmarked({
+      userId,
+      subjectId: subject.id,
+      subjectName: subject.name,
+      topicId: topic.id,
+      topicName: topic.name,
+      bookmarked,
+    })
+  }
 }
 
 export const preparationService = new PreparationService(

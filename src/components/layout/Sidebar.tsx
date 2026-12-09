@@ -40,7 +40,7 @@ export const sidebarItems = [
   { name: "Communication", href: "/communication", icon: MessageSquareText },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Calendar", href: "/calendar", icon: Calendar },
-  { name: "Bookmarks", href: "#", icon: Bookmark },
+  { name: "Bookmarks", href: "/bookmarks", icon: Bookmark },
   { name: "AI Assistant", href: "#", icon: Bot },
 ]
 

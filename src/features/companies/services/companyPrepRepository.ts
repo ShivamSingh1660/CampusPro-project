@@ -233,10 +233,12 @@ export class LocalCompanyPrepRepository implements CompanyPrepRepository {
     companyId: string,
     bookmarked: boolean
   ): Promise<UserCompanyPrepRecord> {
+    const now = new Date().toISOString()
     return this.upsertRecord(userId, companyId, (current) => ({
       ...current,
       bookmarked,
-      updatedAt: new Date().toISOString(),
+      bookmarkedAt: bookmarked ? current.bookmarkedAt ?? now : undefined,
+      updatedAt: now,
     }))
   }
 

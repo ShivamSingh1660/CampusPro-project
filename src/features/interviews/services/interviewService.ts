@@ -82,6 +82,14 @@ export class InterviewService {
     })
   }
 
+  async setQuestionBookmarked(
+    questionId: string,
+    bookmarked: boolean,
+    userId = getCurrentUserContext().id
+  ): Promise<QuestionPracticeRecord> {
+    return this.practiceRepo.setBookmarked(userId, questionId, bookmarked)
+  }
+
   async toggleChecklistItem(
     applicationId: string,
     itemKey: string,

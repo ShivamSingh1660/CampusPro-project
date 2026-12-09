@@ -227,6 +227,29 @@ export function useCommunicationWorkspace() {
     [refresh, userId]
   )
 
+  const toggleQuestionBookmark = React.useCallback(
+    async (questionId: string, bookmarked: boolean) => {
+      try {
+        await communicationService.setQuestionBookmarked(
+          questionId,
+          bookmarked,
+          userId
+        )
+        await refresh()
+        toast.success(
+          bookmarked
+            ? "Question saved to Bookmarks"
+            : "Removed question from Bookmarks"
+        )
+      } catch (err) {
+        toast.error("Could not update bookmark", {
+          description: err instanceof Error ? err.message : "Please try again.",
+        })
+      }
+    },
+    [refresh, userId]
+  )
+
   return {
     questions,
     exercises,
@@ -241,6 +264,7 @@ export function useCommunicationWorkspace() {
     saveSelfIntroduction,
     syncSelfIntroToHrQuestion,
     saveExercise,
+    toggleQuestionBookmark,
     refresh,
   }
 }

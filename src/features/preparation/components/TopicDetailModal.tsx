@@ -36,6 +36,7 @@ interface TopicDetailModalProps {
   isSaving?: boolean
   onClose: () => void
   onSave: (params: UpdateTopicProgressParams) => Promise<boolean>
+  onToggleBookmark?: (nextBookmarked: boolean) => Promise<void>
 }
 
 const STATUS_OPTIONS: Array<{ value: PreparationTopicStatus; label: string }> = [
@@ -51,6 +52,7 @@ export function TopicDetailModal({
   isSaving = false,
   onClose,
   onSave,
+  onToggleBookmark,
 }: TopicDetailModalProps) {
   const [status, setStatus] = React.useState<PreparationTopicStatus>(
     record?.status ?? "not_started"
@@ -126,15 +128,37 @@ export function TopicDetailModal({
               {topic.name}
             </h2>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Close topic modal"
-            onClick={onClose}
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onToggleBookmark && (
+              <Button
+                type="button"
+                variant={record?.bookmarked ? "default" : "outline"}
+                size="sm"
+                onClick={() => void onToggleBookmark(!record?.bookmarked)}
+              >
+                {record?.bookmarked ? (
+                  <>
+                    <BookmarkCheck className="h-4 w-4" />
+                    Saved
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="h-4 w-4" />
+                    Bookmark
+                  </>
+                )}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close topic modal"
+              onClick={onClose}
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">

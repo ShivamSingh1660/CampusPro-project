@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import { MOCK_PROBLEMS } from "@/lib/mock-problems"
 import { codingProgressService } from "@/features/analytics/services/analyticsService"
+import { domainEvents } from "@/shared/services/events/domainEvents"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -28,24 +29,42 @@ export default function CodingPracticePage() {
 
   useEffect(() => {
     let active = true
-    void codingProgressService.getUserRecords().then((records) => {
-      if (!active || records.length === 0) return
-      const byId = new Map(records.map((r) => [r.problemId, r]))
-      setProblems((prev) =>
-        prev.map((p) => {
-          const saved = byId.get(p.id)
-          return saved ? { ...p, solved: saved.solved } : p
-        })
-      )
-    })
+
+    const syncRecords = () => {
+      void codingProgressService.getUserRecords().then((records) => {
+        if (!active) return
+        const byId = new Map(records.map((r) => [r.problemId, r]))
+        setProblems(
+          MOCK_PROBLEMS.map((p) => {
+            const saved = byId.get(p.id)
+            return saved
+              ? {
+                  ...p,
+                  solved: saved.solved,
+                  bookmarked: Boolean(saved.bookmarked),
+                }
+              : p
+          })
+        )
+      })
+    }
+
+    syncRecords()
+    const unsub = domainEvents.subscribe("coding:changed", syncRecords)
     return () => {
       active = false
+      unsub()
     }
   }, [])
 
   const toggleBookmark = (id: number, e: React.MouseEvent) => {
     e.preventDefault();
-    setProblems(problems.map(p => p.id === id ? { ...p, bookmarked: !p.bookmarked } : p));
+    const target = problems.find(p => p.id === id);
+    const nextBookmarked = target ? !target.bookmarked : true;
+    if (target) {
+      void codingProgressService.setProblemBookmarked(target, nextBookmarked);
+    }
+    setProblems(problems.map(p => p.id === id ? { ...p, bookmarked: nextBookmarked } : p));
   }
 
   const toggleSolved = (id: number, e: React.MouseEvent) => {

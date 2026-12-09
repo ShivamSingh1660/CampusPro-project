@@ -86,6 +86,14 @@ export class CommunicationService {
     })
   }
 
+  async setQuestionBookmarked(
+    questionId: string,
+    bookmarked: boolean,
+    userId = getCurrentUserContext().id
+  ): Promise<QuestionPracticeRecord> {
+    return this.practiceRepo.setBookmarked(userId, questionId, bookmarked)
+  }
+
   async saveSelfIntroduction(
     sections: SelfIntroSections,
     userId = getCurrentUserContext().id

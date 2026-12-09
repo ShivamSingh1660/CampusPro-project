@@ -15,6 +15,7 @@ export interface UpsertPreparationTopicInput {
   status: PreparationTopicStatus
   progressPercent: number
   markedForRevision?: boolean
+  bookmarked?: boolean
   notes?: string
   revisionNotes?: string
 }
@@ -24,6 +25,14 @@ export interface PreparationProgressRepository {
   upsertTopicProgress(
     input: UpsertPreparationTopicInput
   ): Promise<PreparationProgressRecord>
+  setTopicBookmarked(input: {
+    userId: string
+    subjectId: string
+    subjectName: string
+    topicId: string
+    topicName: string
+    bookmarked: boolean
+  }): Promise<PreparationProgressRecord>
 }
 
 const PREP_STORAGE_VERSION = 1
@@ -64,6 +73,10 @@ function sanitizePrepRecord(raw: unknown): PreparationProgressRecord | null {
     progressPercent: Math.max(0, Math.min(100, r.progressPercent)),
     ...(typeof r.markedForRevision === "boolean"
       ? { markedForRevision: r.markedForRevision }
+      : {}),
+    ...(typeof r.bookmarked === "boolean" ? { bookmarked: r.bookmarked } : {}),
+    ...(typeof r.bookmarkedAt === "string"
+      ? { bookmarkedAt: r.bookmarkedAt }
       : {}),
     ...(typeof r.notes === "string" ? { notes: r.notes } : {}),
     ...(typeof r.revisionNotes === "string" ? { revisionNotes: r.revisionNotes } : {}),
@@ -147,6 +160,16 @@ export class LocalPreparationProgressRepository
             input.markedForRevision !== undefined
               ? input.markedForRevision
               : existing.markedForRevision,
+          bookmarked:
+            input.bookmarked !== undefined
+              ? input.bookmarked
+              : existing.bookmarked,
+          bookmarkedAt:
+            input.bookmarked !== undefined
+              ? input.bookmarked
+                ? existing.bookmarkedAt ?? now
+                : undefined
+              : existing.bookmarkedAt,
           notes: input.notes !== undefined ? input.notes : existing.notes,
           revisionNotes:
             input.revisionNotes !== undefined
@@ -166,6 +189,8 @@ export class LocalPreparationProgressRepository
           status: input.status,
           progressPercent: clampedProgress,
           markedForRevision: input.markedForRevision ?? false,
+          bookmarked: input.bookmarked ?? false,
+          ...(input.bookmarked ? { bookmarkedAt: now } : {}),
           notes: input.notes ?? "",
           revisionNotes: input.revisionNotes ?? "",
           lastStudiedAt: now,
@@ -188,6 +213,67 @@ export class LocalPreparationProgressRepository
 
     domainEvents.emit("preparation:changed", { userId: input.userId })
 
+    return record
+  }
+
+  async setTopicBookmarked(input: {
+    userId: string
+    subjectId: string
+    subjectName: string
+    topicId: string
+    topicName: string
+    bookmarked: boolean
+  }): Promise<PreparationProgressRecord> {
+    const existingList = this.readAll()
+    const existing = existingList.find(
+      (item) =>
+        item.userId === input.userId &&
+        item.subjectId === input.subjectId &&
+        (item.topicId === input.topicId || item.topicName === input.topicName)
+    )
+    const now = new Date().toISOString()
+
+    const record: PreparationProgressRecord = existing
+      ? {
+          ...existing,
+          subjectName: input.subjectName,
+          topicId: input.topicId,
+          topicName: input.topicName,
+          bookmarked: input.bookmarked,
+          bookmarkedAt: input.bookmarked ? existing.bookmarkedAt ?? now : undefined,
+          updatedAt: now,
+        }
+      : {
+          id: createStableId("prep"),
+          userId: input.userId,
+          subjectId: input.subjectId,
+          subjectName: input.subjectName,
+          topicId: input.topicId,
+          topicName: input.topicName,
+          status: "not_started",
+          progressPercent: 0,
+          markedForRevision: false,
+          bookmarked: input.bookmarked,
+          ...(input.bookmarked ? { bookmarkedAt: now } : {}),
+          notes: "",
+          revisionNotes: "",
+          updatedAt: now,
+        }
+
+    const nextList = existing
+      ? existingList.map((item) => (item.id === record.id ? record : item))
+      : [record, ...existingList]
+
+    const result = versionedStorage.write(
+      STORAGE_KEYS.PREPARATION_PROGRESS,
+      PREP_STORAGE_VERSION,
+      nextList
+    )
+    if (!result.ok) {
+      throw new Error(result.error || "Unable to persist topic bookmark.")
+    }
+
+    domainEvents.emit("preparation:changed", { userId: input.userId })
     return record
   }
 }

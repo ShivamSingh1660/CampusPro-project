@@ -219,6 +219,25 @@ export function useInterviewHub() {
     [refresh, userId]
   )
 
+  const toggleQuestionBookmark = React.useCallback(
+    async (questionId: string, bookmarked: boolean) => {
+      try {
+        await interviewService.setQuestionBookmarked(questionId, bookmarked, userId)
+        await refresh()
+        toast.success(
+          bookmarked
+            ? "Question saved to Bookmarks"
+            : "Removed question from Bookmarks"
+        )
+      } catch (err) {
+        toast.error("Could not update bookmark", {
+          description: err instanceof Error ? err.message : "Please try again.",
+        })
+      }
+    },
+    [refresh, userId]
+  )
+
   return {
     questions,
     practiceByQuestionId,
@@ -235,5 +254,6 @@ export function useInterviewHub() {
     updateScheduledInterview,
     saveQuestionPractice,
     toggleChecklistItem,
+    toggleQuestionBookmark,
   }
 }

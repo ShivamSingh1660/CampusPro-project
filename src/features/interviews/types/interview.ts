@@ -37,6 +37,8 @@ export interface QuestionPracticeRecord {
   questionId: string
   answer: string
   status: PracticeStatus
+  bookmarked?: boolean
+  bookmarkedAt?: string
   updatedAt: string
 }
 

@@ -14,6 +14,8 @@ export interface CodingProblemRecord {
   solved: boolean
   attemptsCount: number
   lastAction: CodingActionType
+  bookmarked?: boolean
+  bookmarkedAt?: string
   updatedAt: string
 }
 
@@ -62,6 +64,8 @@ export interface PreparationProgressRecord {
   status: PreparationTopicStatus
   progressPercent: number
   markedForRevision?: boolean
+  bookmarked?: boolean
+  bookmarkedAt?: string
   notes?: string
   revisionNotes?: string
   lastStudiedAt?: string

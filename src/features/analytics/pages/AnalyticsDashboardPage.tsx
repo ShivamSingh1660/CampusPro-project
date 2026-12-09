@@ -71,6 +71,7 @@ export function AnalyticsDashboardPage() {
     mockTests,
     communication,
     companies,
+    bookmarks,
     career,
     weeklyActivity,
     timeline,
@@ -787,6 +788,79 @@ export function AnalyticsDashboardPage() {
             <p className="text-xs text-muted-foreground">
               No company preparation activity recorded yet. Explore target companies in
               the Company Directory to track bookmarks, checklists, and applications.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Bookmarks & Saved Items Analytics */}
+      <Card className="border-border/80 bg-card/80">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Bookmarks &amp; Saved Items</CardTitle>
+              <CardDescription>
+                Aggregated across Jobs, Companies, Preparation Topics, Interview
+                Questions, and Coding Problems
+              </CardDescription>
+            </div>
+            <Link href="/bookmarks">
+              <Button type="button" variant="outline" size="sm">
+                Open Bookmarks
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <MiniStat label="Total Saved" value={bookmarks.totalSaved} />
+            <MiniStat label="Saved Jobs" value={bookmarks.countsByCategory.job} />
+            <MiniStat
+              label="Saved Companies"
+              value={bookmarks.countsByCategory.company}
+            />
+            <MiniStat
+              label="Saved Topics"
+              value={bookmarks.countsByCategory.preparation}
+            />
+            <MiniStat
+              label="Interview Qs"
+              value={bookmarks.countsByCategory.interview}
+            />
+            <MiniStat
+              label="Coding Problems"
+              value={bookmarks.countsByCategory.coding}
+            />
+          </div>
+
+          {bookmarks.recentlySavedItems.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Recently Saved Items
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {bookmarks.recentlySavedItems.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs hover:border-primary/40 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-muted-foreground truncate">{item.subtitle}</p>
+                    </div>
+                    <Badge variant="outline" className="shrink-0">
+                      {formatCalendarDate(item.savedAt)}
+                    </Badge>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No saved items yet across any module.
             </p>
           )}
         </CardContent>

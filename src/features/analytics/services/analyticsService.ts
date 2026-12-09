@@ -107,6 +107,24 @@ export const codingProgressService = {
       action,
     })
   },
+
+  async setProblemBookmarked(
+    problem: Problem,
+    bookmarked: boolean,
+    userId = getCurrentUserContext().id
+  ): Promise<CodingProblemRecord> {
+    return codingProgressRepository.setBookmarked(
+      userId,
+      {
+        problemId: problem.id,
+        slug: problem.slug,
+        title: problem.title,
+        difficulty: problem.difficulty,
+        topics: problem.topics,
+      },
+      bookmarked
+    )
+  },
 }
 
 export const aptitudeProgressService = {

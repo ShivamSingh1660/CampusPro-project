@@ -16,6 +16,11 @@ export interface SavePracticeInput {
 export interface InterviewPracticeRepository {
   getAllByUser(userId: string): Promise<QuestionPracticeRecord[]>
   upsert(input: SavePracticeInput): Promise<QuestionPracticeRecord>
+  setBookmarked(
+    userId: string,
+    questionId: string,
+    bookmarked: boolean
+  ): Promise<QuestionPracticeRecord>
 }
 
 const PRACTICE_STORAGE_VERSION = 1
@@ -113,6 +118,48 @@ export class LocalInterviewPracticeRepository implements InterviewPracticeReposi
     domainEvents.emit("interviews:practiceChanged", {
       userId: input.userId,
       questionId: input.questionId,
+    })
+
+    return record
+  }
+
+  async setBookmarked(
+    userId: string,
+    questionId: string,
+    bookmarked: boolean
+  ): Promise<QuestionPracticeRecord> {
+    const existingList = this.readAll()
+    const now = new Date().toISOString()
+    const existing = existingList.find(
+      (rec) => rec.userId === userId && rec.questionId === questionId
+    )
+
+    const record: QuestionPracticeRecord = existing
+      ? {
+          ...existing,
+          bookmarked,
+          bookmarkedAt: bookmarked ? existing.bookmarkedAt ?? now : undefined,
+          updatedAt: now,
+        }
+      : {
+          id: createStableId("iprac"),
+          userId,
+          questionId,
+          answer: "",
+          status: "Not Started",
+          bookmarked,
+          bookmarkedAt: bookmarked ? now : undefined,
+          updatedAt: now,
+        }
+
+    const nextList = existing
+      ? existingList.map((item) => (item.id === record.id ? record : item))
+      : [record, ...existingList]
+
+    this.writeAll(nextList)
+    domainEvents.emit("interviews:practiceChanged", {
+      userId,
+      questionId,
     })
 
     return record

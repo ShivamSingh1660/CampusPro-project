@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils"
 import { formatRelativeDate } from "@/shared/utils/formatters"
 import {
   AlertTriangle,
+  Bookmark,
+  BookmarkCheck,
   CheckCircle2,
   ExternalLink,
   Lightbulb,
@@ -35,6 +37,7 @@ interface HrPracticeWorkspaceProps {
     status: PracticeStatus,
     toastMessage?: string
   ) => Promise<boolean>
+  onToggleBookmark?: (questionId: string, nextBookmarked: boolean) => Promise<void>
 }
 
 export function HrPracticeWorkspace({
@@ -42,6 +45,7 @@ export function HrPracticeWorkspace({
   practiceByQuestionId,
   isSaving,
   onSavePractice,
+  onToggleBookmark,
 }: HrPracticeWorkspaceProps) {
   const [selectedCategory, setSelectedCategory] = React.useState<
     "All" | HrCommunicationCategory
@@ -240,6 +244,7 @@ export function HrPracticeWorkspace({
               record={activeRecord}
               isSaving={isSaving}
               onSavePractice={onSavePractice}
+              onToggleBookmark={onToggleBookmark}
             />
           ) : (
             <Card className="border-border/70 bg-card/70">
@@ -259,6 +264,7 @@ function QuestionPracticeEditor({
   record,
   isSaving,
   onSavePractice,
+  onToggleBookmark,
 }: {
   question: InterviewPrepQuestion
   record?: QuestionPracticeRecord
@@ -269,6 +275,7 @@ function QuestionPracticeEditor({
     status: PracticeStatus,
     toastMessage?: string
   ) => Promise<boolean>
+  onToggleBookmark?: (questionId: string, nextBookmarked: boolean) => Promise<void>
 }) {
   const [draft, setDraft] = React.useState(record?.answer ?? "")
   const [showSample, setShowSample] = React.useState(false)
@@ -284,7 +291,31 @@ function QuestionPracticeEditor({
             <Badge variant="secondary">{question.section}</Badge>
             <Badge variant="outline">{question.difficulty}</Badge>
           </div>
-          <PracticeStatusBadge status={currentStatus} />
+          <div className="flex items-center gap-2">
+            {onToggleBookmark && (
+              <Button
+                type="button"
+                variant={record?.bookmarked ? "default" : "outline"}
+                size="sm"
+                onClick={() =>
+                  void onToggleBookmark(question.id, !record?.bookmarked)
+                }
+              >
+                {record?.bookmarked ? (
+                  <>
+                    <BookmarkCheck className="h-3.5 w-3.5" />
+                    Saved
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="h-3.5 w-3.5" />
+                    Save
+                  </>
+                )}
+              </Button>
+            )}
+            <PracticeStatusBadge status={currentStatus} />
+          </div>
         </div>
         <CardTitle className="text-lg font-heading leading-snug">
           {question.question}
