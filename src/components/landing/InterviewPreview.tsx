@@ -1,4 +1,4 @@
-import { Mic, Video, CircleStop, ThumbsUp, Lightbulb, MessageSquareText } from "lucide-react"
+import { Mic, CircleStop, Lightbulb } from "lucide-react"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 
@@ -35,13 +35,13 @@ export function InterviewPreview() {
               </div>
               
               <h3 className="text-2xl font-bold font-heading text-foreground mb-4">
-                "Tell me about yourself and why you're interested in this role."
+                &ldquo;Tell me about yourself and why you&apos;re interested in this role.&rdquo;
               </h3>
               
               <div className="bg-background rounded-xl p-4 border border-border/50 mt-8 mb-6 relative">
                 <div className="absolute -top-3 left-4 bg-background px-2 text-xs text-muted-foreground font-medium">Your Answer</div>
                 <p className="text-foreground text-sm leading-relaxed">
-                  "I'm a final year computer science student with a passion for frontend development. During my internship at TechCorp, I built a dashboard that improved data processing by 30%. I'm interested in this role because..."
+                  &ldquo;I&apos;m a final year computer science student with a passion for frontend development. During my internship at TechCorp, I built a dashboard that improved data processing by 30%. I&apos;m interested in this role because...&rdquo;
                 </p>
                 <div className="flex items-center gap-2 mt-4 pt-4 border-t border-border/40 text-muted-foreground">
                   <Mic className="h-4 w-4 text-success" />
@@ -83,7 +83,7 @@ export function InterviewPreview() {
                     <span className="text-warning font-bold">Needs Polish</span>
                   </div>
                   <Progress value={60} className="h-2 bg-warning/20 [&>div]:bg-warning" />
-                  <p className="text-xs text-muted-foreground mt-1">Try to reduce the use of filler words like "um".</p>
+                  <p className="text-xs text-muted-foreground mt-1">Try to reduce the use of filler words like &ldquo;um&rdquo;.</p>
                 </div>
               </div>
             </div>

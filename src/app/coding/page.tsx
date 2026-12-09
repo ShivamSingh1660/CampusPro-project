@@ -5,12 +5,12 @@ import Link from "next/link"
 import { MOCK_PROBLEMS } from "@/lib/mock-problems"
 import { codingProgressService } from "@/features/analytics/services/analyticsService"
 import { domainEvents } from "@/shared/services/events/domainEvents"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { 
-  Code2, Target, CheckCircle2, Circle, Search, ArrowUpDown, 
+  Code2, Target, CheckCircle2, Circle, Search, 
   Bookmark, BookmarkCheck, Flame, BarChart2
 } from "lucide-react"
 

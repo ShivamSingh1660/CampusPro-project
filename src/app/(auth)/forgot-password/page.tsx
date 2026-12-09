@@ -40,9 +40,9 @@ export default function ForgotPasswordPage() {
         description: "Please check your email/mobile for the reset code.",
       })
       router.push("/reset-password")
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error("Failed to send code", {
-        description: error.message || "An error occurred.",
+        description: error instanceof Error ? error.message : "An error occurred.",
       })
     } finally {
       setIsLoading(false)

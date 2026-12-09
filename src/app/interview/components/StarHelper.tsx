@@ -9,25 +9,38 @@ interface StarHelperProps {
 }
 
 export function StarHelper({ questionId }: StarHelperProps) {
+  return <StarHelperWorkspace key={questionId} questionId={questionId} />;
+}
+
+function StarHelperWorkspace({ questionId }: StarHelperProps) {
   const [situation, setSituation] = useState('');
   const [task, setTask] = useState('');
   const [action, setAction] = useState('');
   const [result, setResult] = useState('');
 
-  // Load from local storage
+  // Load from local storage asynchronously to avoid synchronous setState in effect and SSR mismatch
   useEffect(() => {
-    const saved = localStorage.getItem(`star-draft-${questionId}`);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setSituation(parsed.situation || '');
-        setTask(parsed.task || '');
-        setAction(parsed.action || '');
-        setResult(parsed.result || '');
-      } catch (e) {
-        console.error('Failed to parse saved STAR draft', e);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active || typeof window === 'undefined') return;
+      const saved = localStorage.getItem(`star-draft-${questionId}`);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved) as Partial<
+            Record<'situation' | 'task' | 'action' | 'result', string>
+          >;
+          setSituation(parsed.situation || '');
+          setTask(parsed.task || '');
+          setAction(parsed.action || '');
+          setResult(parsed.result || '');
+        } catch (e) {
+          console.error('Failed to parse saved STAR draft', e);
+        }
       }
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [questionId]);
 
   const handleSave = () => {

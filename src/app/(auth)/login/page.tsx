@@ -47,9 +47,9 @@ export default function LoginPage() {
       } else {
         router.push("/profile-setup")
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error("Login Failed", {
-        description: error.message || "Invalid email or password.",
+        description: error instanceof Error ? error.message : "Invalid email or password.",
       })
     } finally {
       setIsLoading(false)
@@ -131,7 +131,7 @@ export default function LoginPage() {
       </form>
 
       <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-        <span>Don't have an account?</span>
+        <span>Don&apos;t have an account?</span>
         <Link href="/signup" className="font-semibold text-primary hover:underline hover:underline-offset-4">
           Create account
         </Link>

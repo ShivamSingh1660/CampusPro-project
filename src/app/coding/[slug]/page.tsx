@@ -1,64 +1,104 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
-import Link from "next/link"
 import { MOCK_PROBLEMS, Problem } from "@/lib/mock-problems"
 import { codingProgressService } from "@/features/analytics/services/analyticsService"
+import { domainEvents } from "@/shared/services/events/domainEvents"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { 
   ChevronLeft, ChevronRight, Bookmark, BookmarkCheck, 
-  CheckCircle2, Circle, Play, Send, Check, Loader2,
+  CheckCircle2, Circle, Play, Send, Loader2,
   Terminal, Code2
 } from "lucide-react"
 
 export default function ProblemDetailPage() {
   const params = useParams()
-  const router = useRouter()
   const slug = params.slug as string
 
-  const [problem, setProblem] = useState<Problem | null>(null)
-  const [language, setLanguage] = useState("javascript")
-  const [code, setCode] = useState("")
-  const [activeTestCase, setActiveTestCase] = useState(0)
-  
-  const [isExecuting, setIsExecuting] = useState(false)
-  const [executionResult, setExecutionResult] = useState<string | null>(null)
-
-  const [bookmarked, setBookmarked] = useState(false)
-  const [solved, setSolved] = useState(false)
-
-  // Find problem and siblings
-  const currentIndex = MOCK_PROBLEMS.findIndex(p => p.slug === slug)
+  const currentIndex = MOCK_PROBLEMS.findIndex((p) => p.slug === slug)
+  const problem = currentIndex >= 0 ? MOCK_PROBLEMS[currentIndex] : null
   const prevProblem = currentIndex > 0 ? MOCK_PROBLEMS[currentIndex - 1] : null
   const nextProblem = currentIndex < MOCK_PROBLEMS.length - 1 ? MOCK_PROBLEMS[currentIndex + 1] : null
-
-  useEffect(() => {
-    let active = true
-    const p = MOCK_PROBLEMS.find(p => p.slug === slug)
-    if (p) {
-      setProblem(p)
-      setCode(p.starterCode["javascript"] || "")
-      setLanguage("javascript")
-      setBookmarked(p.bookmarked)
-      setSolved(p.solved)
-      setActiveTestCase(0)
-      setExecutionResult(null)
-      void codingProgressService.getUserRecords().then((records) => {
-        if (!active) return
-        const existing = records.find((r) => r.problemId === p.id)
-        if (existing) setSolved(existing.solved)
-      })
-    }
-    return () => {
-      active = false
-    }
-  }, [slug])
 
   if (!problem) {
     return <div className="p-8 text-center">Problem not found.</div>
   }
+
+  return (
+    <CodingProblemWorkspace
+      key={problem.id}
+      problem={problem}
+      currentIndex={currentIndex}
+      prevProblem={prevProblem}
+      nextProblem={nextProblem}
+    />
+  )
+}
+
+interface CodingProblemWorkspaceProps {
+  problem: Problem
+  currentIndex: number
+  prevProblem: Problem | null
+  nextProblem: Problem | null
+}
+
+function CodingProblemWorkspace({
+  problem,
+  currentIndex,
+  prevProblem,
+  nextProblem,
+}: CodingProblemWorkspaceProps) {
+  const router = useRouter()
+
+  const [language, setLanguage] = useState("javascript")
+  const [code, setCode] = useState(() => problem.starterCode["javascript"] || "")
+  const [activeTestCase, setActiveTestCase] = useState(0)
+
+  const [isExecuting, setIsExecuting] = useState(false)
+  const [executionResult, setExecutionResult] = useState<string | null>(null)
+
+  const [bookmarked, setBookmarked] = useState(problem.bookmarked)
+  const [solved, setSolved] = useState(problem.solved)
+
+  const syncFromRecords = useCallback(async () => {
+    try {
+      const records = await codingProgressService.getUserRecords()
+      const existing = records.find((r) => r.problemId === problem.id)
+      if (existing) {
+        setSolved(Boolean(existing.solved))
+        setBookmarked(Boolean(existing.bookmarked))
+      } else {
+        setSolved(problem.solved)
+        setBookmarked(problem.bookmarked)
+      }
+    } catch {
+      // Keep current optimistic state if reading local records fails
+    }
+  }, [problem.bookmarked, problem.id, problem.solved])
+
+  useEffect(() => {
+    let active = true
+    void codingProgressService.getUserRecords().then((records) => {
+      if (!active) return
+      const existing = records.find((r) => r.problemId === problem.id)
+      if (existing) {
+        setSolved(Boolean(existing.solved))
+        setBookmarked(Boolean(existing.bookmarked))
+      }
+    }).catch(() => {
+      // Safe fallback to defaults on storage read failure
+    })
+    const unsubscribe = domainEvents.subscribe("coding:changed", () => {
+      if (!active) return
+      void syncFromRecords()
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [problem.id, syncFromRecords])
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const lang = e.target.value
@@ -140,8 +180,15 @@ export default function ProblemDetailPage() {
             variant="ghost" 
             size="icon" 
             className={`h-8 w-8 ${bookmarked ? 'text-primary' : 'text-muted-foreground'}`}
-            onClick={() => setBookmarked(!bookmarked)}
-            title="Bookmark"
+            onClick={() => {
+              const next = !bookmarked
+              setBookmarked(next)
+              void codingProgressService.setProblemBookmarked(problem, next).catch(() => {
+                void syncFromRecords()
+              })
+            }}
+            title={bookmarked ? "Remove bookmark" : "Bookmark problem"}
+            aria-label={bookmarked ? "Remove bookmark" : "Bookmark problem"}
           >
             {bookmarked ? <BookmarkCheck className="h-5 w-5" /> : <Bookmark className="h-5 w-5" />}
           </Button>

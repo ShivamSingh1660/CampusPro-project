@@ -82,10 +82,10 @@ export function ResumePreview() {
           {/* Right: Copy */}
           <div className="order-1 lg:order-2">
             <h2 className="text-3xl md:text-4xl font-bold font-heading mb-6 text-foreground">
-              Build a resume you're proud to send.
+              Build a resume you&apos;re proud to send.
             </h2>
             <p className="text-lg text-muted-foreground mb-8">
-              Don't let formatting issues cost you an interview. Use our professional builder to create a resume that passes ATS parsers and impresses recruiters.
+              Don&apos;t let formatting issues cost you an interview. Use our professional builder to create a resume that passes ATS parsers and impresses recruiters.
             </p>
             
             <div className="space-y-4 mb-8">

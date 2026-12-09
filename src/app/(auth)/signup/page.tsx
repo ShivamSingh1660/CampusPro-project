@@ -51,9 +51,9 @@ export default function SignupPage() {
         description: "Let's set up your profile.",
       })
       router.push("/profile-setup")
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error("Registration Failed", {
-        description: error.message || "An error occurred during registration.",
+        description: error instanceof Error ? error.message : "An error occurred during registration.",
       })
     } finally {
       setIsLoading(false)

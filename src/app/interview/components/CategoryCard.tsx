@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { CheckCircle2, ChevronRight, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import Link from 'next/link';
 
 interface CategoryCardProps {

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Target, Briefcase, Code2, Clock } from "lucide-react"
 
@@ -92,7 +92,7 @@ export function Hero() {
 
               <div className="space-y-4">
                 <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-muted-foreground" /> Today's Focus
+                  <Clock className="h-4 w-4 text-muted-foreground" /> Today&apos;s Focus
                 </h3>
                 
                 <div className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/50">

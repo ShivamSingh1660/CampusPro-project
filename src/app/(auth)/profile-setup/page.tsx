@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
-import { Loader2, UploadCloud, Building2, BookOpen, Briefcase, GraduationCap, Code2, MapPin } from "lucide-react"
+import { Loader2, UploadCloud, Building2, Briefcase, GraduationCap, Code2, MapPin } from "lucide-react"
 
 export default function SetupPage() {
   const router = useRouter()
@@ -51,9 +51,9 @@ export default function SetupPage() {
         description: "Welcome to CampusPro dashboard.",
       })
       router.push("/dashboard")
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error("Setup Failed", {
-        description: error.message || "An error occurred.",
+        description: error instanceof Error ? error.message : "An error occurred.",
       })
     } finally {
       setIsLoading(false)
@@ -63,7 +63,7 @@ export default function SetupPage() {
   return (
     <div className="w-full animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-lg mx-auto">
       <div className="mb-8">
-        <h2 className="text-2xl font-bold font-heading text-foreground">Let's set up your profile</h2>
+        <h2 className="text-2xl font-bold font-heading text-foreground">Let&apos;s set up your profile</h2>
         <p className="text-muted-foreground mt-2 mb-6">Complete your profile to get personalized recommendations.</p>
         
         <div className="space-y-2">

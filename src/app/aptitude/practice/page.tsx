@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useState, useEffect, Suspense, useMemo } from "react"
+import React, { useState, useEffect, Suspense, useMemo, useRef, useCallback } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
@@ -11,8 +11,10 @@ import {
   CheckCircle2, XCircle, AlertCircle, RefreshCw,
   ListOrdered
 } from "lucide-react"
-import { MOCK_APTITUDE_QUESTIONS, AptitudeQuestion } from "@/lib/mock-aptitude"
+import { MOCK_APTITUDE_QUESTIONS } from "@/lib/mock-aptitude"
 import { aptitudeProgressService } from "@/features/analytics/services/analyticsService"
+
+const TIMED_DURATION_SECONDS = 1800
 
 function PracticeContent() {
   const searchParams = useSearchParams()
@@ -38,66 +40,38 @@ function PracticeContent() {
   
   // Timer State (30 mins = 1800s if timed)
   const isTimed = modeParam === "timed"
-  const [timeLeft, setTimeLeft] = useState(isTimed ? 1800 : 0) // if not timed, count up
+  const [timeLeft, setTimeLeft] = useState(isTimed ? TIMED_DURATION_SECONDS : 0) // if not timed, count up
   const [timeSpent, setTimeSpent] = useState(0)
 
-  useEffect(() => {
-    if (sessionState !== "practice") return;
+  const answersRef = useRef<Record<number, number>>({})
+  const startedAtMsRef = useRef<number | null>(null)
+  const expiresAtMsRef = useRef<number | null>(null)
+  const hasSubmittedRef = useRef(false)
 
-    const interval = setInterval(() => {
-      if (isTimed) {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            clearInterval(interval)
-            handleSubmit() // Auto submit when time is up
-            return 0
-          }
-          return prev - 1
-        })
-      } else {
-        setTimeSpent(prev => prev + 1)
-      }
-    }, 1000)
+  const handleSubmit = useCallback(() => {
+    if (hasSubmittedRef.current) return
+    hasSubmittedRef.current = true
 
-    return () => clearInterval(interval)
-  }, [isTimed, sessionState])
+    const nowMs = Date.now()
+    const elapsedSeconds =
+      startedAtMsRef.current !== null
+        ? Math.max(0, Math.round((nowMs - startedAtMsRef.current) / 1000))
+        : 0
+    const totalTime = isTimed
+      ? Math.min(TIMED_DURATION_SECONDS, elapsedSeconds)
+      : elapsedSeconds
 
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60).toString().padStart(2, '0')
-    const s = (seconds % 60).toString().padStart(2, '0')
-    return `${m}:${s}`
-  }
-
-  const handleSelectOption = (optIndex: number) => {
-    const qId = questions[currentIndex].id
-    setAnswers(prev => ({ ...prev, [qId]: optIndex }))
-  }
-
-  const toggleReviewMark = () => {
-    const qId = questions[currentIndex].id
-    setReviewMarked(prev => ({ ...prev, [qId]: !prev[qId] }))
-  }
-
-  const goNext = () => {
-    if (currentIndex < questions.length - 1) setCurrentIndex(prev => prev + 1)
-  }
-
-  const goPrev = () => {
-    if (currentIndex > 0) setCurrentIndex(prev => prev - 1)
-  }
-
-  const handleSubmit = () => {
-    const totalTime = isTimed ? (1800 - timeLeft) : timeSpent
     setTimeSpent(totalTime)
     setSessionState("results")
 
+    const latestAnswers = answersRef.current
     let correct = 0
     let incorrect = 0
     let unanswered = 0
     const topicMap = new Map<string, { attempted: number; correct: number; incorrect: number }>()
 
     questions.forEach((q) => {
-      const userAns = answers[q.id]
+      const userAns = latestAnswers[q.id]
       const topicStat = topicMap.get(q.topic) ?? { attempted: 0, correct: 0, incorrect: 0 }
       if (userAns === undefined) {
         unanswered++
@@ -137,13 +111,75 @@ function PracticeContent() {
         ...stats,
       })),
     })
+  }, [categoryParam, isTimed, modeParam, questions])
+
+  useEffect(() => {
+    if (sessionState !== "practice") return
+
+    if (startedAtMsRef.current === null) {
+      startedAtMsRef.current = Date.now()
+    }
+    if (isTimed && expiresAtMsRef.current === null) {
+      expiresAtMsRef.current = startedAtMsRef.current + TIMED_DURATION_SECONDS * 1000
+    }
+
+    const interval = setInterval(() => {
+      const nowMs = Date.now()
+      if (isTimed) {
+        const expiresAt = expiresAtMsRef.current ?? nowMs
+        const remaining = Math.max(0, Math.ceil((expiresAt - nowMs) / 1000))
+        setTimeLeft(remaining)
+        if (remaining <= 0) {
+          clearInterval(interval)
+          handleSubmit()
+        }
+      } else {
+        const startedAt = startedAtMsRef.current ?? nowMs
+        setTimeSpent(Math.max(0, Math.floor((nowMs - startedAt) / 1000)))
+      }
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [handleSubmit, isTimed, sessionState])
+
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0')
+    const s = (seconds % 60).toString().padStart(2, '0')
+    return `${m}:${s}`
+  }
+
+  const handleSelectOption = (optIndex: number) => {
+    const qId = questions[currentIndex].id
+    setAnswers((prev) => {
+      const next = { ...prev, [qId]: optIndex }
+      answersRef.current = next
+      return next
+    })
+  }
+
+  const toggleReviewMark = () => {
+    const qId = questions[currentIndex].id
+    setReviewMarked(prev => ({ ...prev, [qId]: !prev[qId] }))
+  }
+
+  const goNext = () => {
+    if (currentIndex < questions.length - 1) setCurrentIndex(prev => prev + 1)
+  }
+
+  const goPrev = () => {
+    if (currentIndex > 0) setCurrentIndex(prev => prev - 1)
   }
 
   const resetSession = () => {
+    const nowMs = Date.now()
+    answersRef.current = {}
+    startedAtMsRef.current = nowMs
+    expiresAtMsRef.current = isTimed ? nowMs + TIMED_DURATION_SECONDS * 1000 : null
+    hasSubmittedRef.current = false
     setAnswers({})
     setReviewMarked({})
     setCurrentIndex(0)
-    setTimeLeft(isTimed ? 1800 : 0)
+    setTimeLeft(isTimed ? TIMED_DURATION_SECONDS : 0)
     setTimeSpent(0)
     setSessionState("practice")
   }
@@ -161,15 +197,15 @@ function PracticeContent() {
 
   // --- RESULTS VIEW ---
   if (sessionState === "results") {
-    let correct = 0;
-    let incorrect = 0;
-    let unanswered = 0;
+    let correct = 0
+    let incorrect = 0
 
     questions.forEach(q => {
       const userAns = answers[q.id]
-      if (userAns === undefined) unanswered++
-      else if (userAns === q.correctAnswer) correct++
-      else incorrect++
+      if (userAns !== undefined) {
+        if (userAns === q.correctAnswer) correct++
+        else incorrect++
+      }
     })
 
     const accuracy = ((correct / (correct + incorrect)) * 100) || 0
@@ -182,7 +218,7 @@ function PracticeContent() {
             <CheckCircle2 className="h-8 w-8 text-success" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">Practice Complete!</h1>
-          <p className="text-muted-foreground">Here's how you performed in this session.</p>
+          <p className="text-muted-foreground">Here&apos;s how you performed in this session.</p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

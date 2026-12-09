@@ -50,9 +50,9 @@ export default function ResetPasswordPage() {
         description: "You can now login with your new password.",
       })
       router.push("/login")
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error("Reset Failed", {
-        description: error.message || "An error occurred.",
+        description: error instanceof Error ? error.message : "An error occurred.",
       })
     } finally {
       setIsLoading(false)

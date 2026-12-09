@@ -4,10 +4,12 @@ import React, { useEffect, useState } from "react"
 import Link from "next/link"
 import { analyticsService } from "@/features/analytics/services/analyticsService"
 import type { FullAnalyticsReport } from "@/features/analytics/utils/analyticsCalculations"
+import { applicationService } from "@/features/applications/services/applicationService"
 import { calendarService } from "@/features/calendar/services/calendarService"
 import type { CalendarAgendaBuckets } from "@/features/calendar/types/calendar"
 import { formatShortDateFromKey } from "@/features/calendar/utils/dateUtils"
 import { jobService, type DashboardJobsSummary } from "@/features/jobs/services/jobService"
+import type { Job } from "@/features/jobs/types/job"
 import { domainEvents } from "@/shared/services/events/domainEvents"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -16,19 +18,15 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { 
   Target, Calendar as CalendarIcon, Code2, Briefcase, Clock, 
-  CheckCircle2, Circle, Bookmark, BookmarkCheck, PlayCircle, BookOpen, 
+  CheckCircle2, Bookmark, BookmarkCheck, PlayCircle, BookOpen, 
   AlertCircle, FileText, ArrowRight, Activity, Zap
 } from "lucide-react"
 
 export default function DashboardPage() {
-  const [tasks, setTasks] = useState([
-    { id: 1, title: "Solve 2 coding problems", category: "DSA", completed: false, time: "30 mins" },
-    { id: 2, title: "Complete aptitude practice", category: "Quant", completed: true, time: "45 mins" },
-    { id: 3, title: "Revise DBMS normal forms", category: "Technical", completed: false, time: "1 hour" },
-    { id: 4, title: "Practice HR questions", category: "Soft Skills", completed: false, time: "20 mins" },
-  ]);
-
-  const [bookmarkedJobs, setBookmarkedJobs] = useState<number[]>([]);
+  const [recommendedJobs, setRecommendedJobs] = useState<Job[]>([]);
+  const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+  const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(new Set());
+  const [applyFeedback, setApplyFeedback] = useState<string | null>(null);
   const [jobsSummary, setJobsSummary] = useState<DashboardJobsSummary | null>(null);
   const [analyticsReport, setAnalyticsReport] = useState<FullAnalyticsReport | null>(null);
   const [calendarSummary, setCalendarSummary] = useState<CalendarAgendaBuckets | null>(null);
@@ -38,15 +36,19 @@ export default function DashboardPage() {
 
     async function loadSummary() {
       try {
-        const [summary, report, calSummary] = await Promise.all([
+        const [summary, report, calSummary, workspaceData] = await Promise.all([
           jobService.getDashboardIntegrationSummary(),
           analyticsService.getAnalyticsReport(),
           calendarService.getDashboardSummary(),
+          jobService.getJobsWorkspaceData(),
         ]);
         if (active) {
           setJobsSummary(summary);
           setAnalyticsReport(report);
           setCalendarSummary(calSummary);
+          setRecommendedJobs(workspaceData.jobs.slice(0, 3));
+          setSavedJobIds(new Set(workspaceData.savedJobs.map((s) => s.jobId)));
+          setAppliedJobIds(new Set(workspaceData.applications.map((a) => a.jobId)));
         }
       } catch {
         // Keep safe initial metrics if storage read fails
@@ -116,17 +118,87 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const toggleTask = (id: number) => {
-    setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
-  };
-
-  const toggleBookmark = (id: number) => {
-    if (bookmarkedJobs.includes(id)) {
-      setBookmarkedJobs(bookmarkedJobs.filter(jobId => jobId !== id));
-    } else {
-      setBookmarkedJobs([...bookmarkedJobs, id]);
+  const handleToggleJobBookmark = async (jobId: string) => {
+    try {
+      await jobService.toggleSaveJob(jobId);
+    } catch {
+      // Keep UI unchanged on storage write failure
     }
   };
+
+  const handleApplyJob = async (job: Job) => {
+    if (appliedJobIds.has(job.id)) return;
+    try {
+      await applicationService.applyToJob(job.id);
+      setApplyFeedback(`Locally recorded demo application for ${job.title} at ${job.companyName}.`);
+    } catch (error) {
+      setApplyFeedback(
+        error instanceof Error ? error.message : "Could not record application."
+      );
+    }
+  };
+
+  const codingReadiness = analyticsReport?.overview.codingProgressPercent ?? 0;
+  const aptitudeReadiness = Math.round(analyticsReport?.overview.aptitudeAccuracyPercent ?? 0);
+  const technicalReadiness = analyticsReport?.overview.preparationProgressPercent ?? 0;
+  const communicationReadiness =
+    analyticsReport && analyticsReport.communication.totalHrBehavioralQuestions > 0
+      ? Math.round(
+          (analyticsReport.communication.totalPracticedCount /
+            analyticsReport.communication.totalHrBehavioralQuestions) *
+            100
+        )
+      : 0;
+  const profileReadiness =
+    analyticsReport?.overview.profileCompletionPercent ??
+    jobsSummary?.profileCompletionPercentage ??
+    0;
+  const overallReadiness = Math.round(
+    (codingReadiness +
+      aptitudeReadiness +
+      technicalReadiness +
+      communicationReadiness +
+      profileReadiness) /
+      5
+  );
+
+  const weakAreas = (() => {
+    const items: Array<{ label: string; score: number; href: string }> = [];
+    const seen = new Set<string>();
+    for (const item of analyticsReport?.aptitude.weakTopics ?? []) {
+      const key = item.topic.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push({ label: item.topic, score: Math.round(item.accuracy), href: "/aptitude" });
+      }
+    }
+    for (const item of analyticsReport?.mockTests.weakTopics ?? []) {
+      const key = item.topic.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push({ label: item.topic, score: Math.round(item.accuracy), href: "/mock-tests" });
+      }
+    }
+    for (const item of analyticsReport?.preparation.topicsNeedingAttention ?? []) {
+      const key = item.topicName.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push({
+          label: item.topicName,
+          score: item.progressPercent,
+          href: `/preparation/${item.subjectId}`,
+        });
+      }
+    }
+    return items.slice(0, 3);
+  })();
+
+  const todayAgendaItems = [
+    ...(calendarSummary?.overdueEvents ?? []),
+    ...(calendarSummary?.todayEvents ?? []),
+  ].slice(0, 4);
+
+  const recentTimeline = (analyticsReport?.timeline ?? []).slice(0, 4);
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
@@ -191,9 +263,18 @@ export default function DashboardPage() {
           icon={<Code2 className="h-5 w-5 text-primary" />} 
         />
         <MetricCard 
-          title="Preparation Streak" 
-          value="14 Days" 
-          trend="Top 10% of users" 
+          title="Prep Progress" 
+          value={
+            analyticsReport?.overview.preparationProgressPercent !== null &&
+            analyticsReport?.overview.preparationProgressPercent !== undefined
+              ? `${analyticsReport.overview.preparationProgressPercent}%`
+              : "0%"
+          } 
+          trend={
+            analyticsReport?.preparation.hasRecordedData
+              ? `${analyticsReport.preparation.completedCount} completed • ${analyticsReport.preparation.inProgressCount} in progress`
+              : "No prep topics started yet"
+          } 
           icon={<Zap className="h-5 w-5 text-success" />} 
         />
       </div>
@@ -314,22 +395,26 @@ export default function DashboardPage() {
               <div className="flex justify-between items-start">
                 <div>
                   <CardTitle className="text-2xl">Placement Readiness</CardTitle>
-                  <CardDescription className="text-base mt-1 text-foreground/80">You're on a strong track! Keep it up.</CardDescription>
+                  <CardDescription className="text-base mt-1 text-foreground/80">
+                    {overallReadiness > 0
+                      ? "Calculated from your recorded practice, preparation, and profile progress."
+                      : "Start solving problems, practicing quizzes, and completing your profile to track readiness."}
+                  </CardDescription>
                 </div>
                 <div className="text-right">
-                  <span className="text-4xl font-bold text-primary">78%</span>
+                  <span className="text-4xl font-bold text-primary">{overallReadiness}%</span>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="relative">
-              <Progress value={78} className="h-3 bg-primary/20 [&>div]:bg-primary mb-6" />
+              <Progress value={overallReadiness} className="h-3 bg-primary/20 [&>div]:bg-primary mb-6" />
               
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <ReadinessItem label="Coding" value={85} colorClass="text-success" />
-                <ReadinessItem label="Aptitude" value={60} colorClass="text-warning" />
-                <ReadinessItem label="Technical" value={75} colorClass="text-primary" />
-                <ReadinessItem label="Communication" value={90} colorClass="text-success" />
-                <ReadinessItem label="Resume" value={100} colorClass="text-info" />
+                <ReadinessItem label="Coding" value={codingReadiness} colorClass="text-success" />
+                <ReadinessItem label="Aptitude" value={aptitudeReadiness} colorClass="text-warning" />
+                <ReadinessItem label="Technical" value={technicalReadiness} colorClass="text-primary" />
+                <ReadinessItem label="Communication" value={communicationReadiness} colorClass="text-success" />
+                <ReadinessItem label="Profile" value={profileReadiness} colorClass="text-info" />
               </div>
             </CardContent>
           </Card>
@@ -381,44 +466,65 @@ export default function DashboardPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              {[
-                { id: 101, title: "Software Engineer Intern", company: "TechNova", location: "Remote", type: "Internship", skills: ["React", "Node.js", "TypeScript"] },
-                { id: 102, title: "SDE 1", company: "Amazon", location: "Seattle, WA", type: "Full-time", skills: ["Java", "AWS", "DSA"] },
-                { id: 103, title: "Frontend Developer", company: "Stripe", location: "San Francisco, CA", type: "Full-time", skills: ["React", "CSS", "Next.js"] },
-              ].map((job) => (
-                <div key={job.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border border-border/50 hover:border-primary/40 hover:bg-secondary/20 transition-all group">
-                  <div className="flex items-start gap-4 mb-4 sm:mb-0">
-                    <Avatar className="h-12 w-12 border border-border shadow-sm">
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold">
-                        {job.company[0]}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h4 className="font-semibold text-lg group-hover:text-primary transition-colors">{job.title}</h4>
-                      <p className="text-sm text-muted-foreground flex items-center gap-2">
-                        {job.company} <span className="w-1 h-1 rounded-full bg-border"></span> {job.location}
-                      </p>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        <Badge variant="secondary" className="text-xs">{job.type}</Badge>
-                        {job.skills.map(skill => (
-                          <Badge key={skill} variant="outline" className="text-xs text-muted-foreground">{skill}</Badge>
-                        ))}
+              {applyFeedback && (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground">
+                  {applyFeedback}
+                </div>
+              )}
+              {recommendedJobs.length > 0 ? (
+                recommendedJobs.map((job) => {
+                  const isSaved = savedJobIds.has(job.id);
+                  const isApplied = appliedJobIds.has(job.id);
+                  return (
+                    <div key={job.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border border-border/50 hover:border-primary/40 hover:bg-secondary/20 transition-all group">
+                      <div className="flex items-start gap-4 mb-4 sm:mb-0">
+                        <Avatar className="h-12 w-12 border border-border shadow-sm">
+                          <AvatarFallback className="bg-primary/10 text-primary font-bold">
+                            {job.companyName[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <h4 className="font-semibold text-lg group-hover:text-primary transition-colors">{job.title}</h4>
+                          <p className="text-sm text-muted-foreground flex items-center gap-2">
+                            {job.companyName} <span className="w-1 h-1 rounded-full bg-border"></span> {job.location}
+                          </p>
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            <Badge variant="secondary" className="text-xs">{job.employmentType}</Badge>
+                            {job.skills.slice(0, 3).map(skill => (
+                              <Badge key={skill} variant="outline" className="text-xs text-muted-foreground">{skill}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 w-full sm:w-auto">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => void handleToggleJobBookmark(job.id)}
+                          className={isSaved ? "text-primary hover:text-primary/80" : "text-muted-foreground hover:text-foreground"}
+                          title={isSaved ? "Remove from saved jobs" : "Save job"}
+                          aria-label={isSaved ? "Remove from saved jobs" : "Save job"}
+                        >
+                          {isSaved ? <BookmarkCheck className="h-5 w-5 fill-primary/20" /> : <Bookmark className="h-5 w-5" />}
+                        </Button>
+                        {isApplied ? (
+                          <Link href="/applications" className="w-full sm:w-auto">
+                            <Button variant="secondary" className="w-full sm:w-auto">Applied</Button>
+                          </Link>
+                        ) : (
+                          <Button className="w-full sm:w-auto" onClick={() => void handleApplyJob(job)}>
+                            Apply Now
+                          </Button>
+                        )}
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      onClick={() => toggleBookmark(job.id)}
-                      className={bookmarkedJobs.includes(job.id) ? "text-primary hover:text-primary/80" : "text-muted-foreground hover:text-foreground"}
-                    >
-                      {bookmarkedJobs.includes(job.id) ? <BookmarkCheck className="h-5 w-5 fill-primary/20" /> : <Bookmark className="h-5 w-5" />}
-                    </Button>
-                    <Button className="w-full sm:w-auto">Apply Now</Button>
-                  </div>
-                </div>
-              ))}
+                  );
+                })
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No active opportunities found in the catalog.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -427,41 +533,50 @@ export default function DashboardPage() {
         {/* Right Column (Sidebar metrics) */}
         <div className="space-y-8">
           
-          {/* Today's Tasks */}
+          {/* Today's Agenda */}
           <Card>
-            <CardHeader className="pb-4">
+            <CardHeader className="pb-4 flex flex-row items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-primary" />
-                Today's Tasks
+                Today&apos;s Tasks
               </CardTitle>
+              <Link href="/calendar" className="text-xs font-medium text-primary hover:underline">
+                Manage
+              </Link>
             </CardHeader>
             <CardContent className="space-y-3">
-              {tasks.map(task => (
-                <div 
-                  key={task.id} 
-                  className={`flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:bg-secondary/30 ${task.completed ? 'bg-secondary/20 border-transparent opacity-70' : 'border-border'}`}
-                  onClick={() => toggleTask(task.id)}
-                >
-                  <div className="mt-0.5">
-                    {task.completed ? (
-                      <CheckCircle2 className="h-5 w-5 text-success" />
-                    ) : (
-                      <Circle className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <p className={`text-sm font-medium ${task.completed ? 'line-through text-muted-foreground' : ''}`}>
-                      {task.title}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border h-4">{task.category}</Badge>
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {task.time}
-                      </span>
+              {todayAgendaItems.length > 0 ? (
+                todayAgendaItems.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href || "/calendar"}
+                    className={`flex items-start gap-3 p-3 rounded-lg border transition-all hover:bg-secondary/30 ${item.isCompleted ? 'bg-secondary/20 border-transparent opacity-70' : 'border-border'}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm font-medium truncate ${item.isCompleted ? 'line-through text-muted-foreground' : ''}`}>
+                        {item.title}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-border h-4">
+                          {item.isOverdue ? "Overdue" : item.statusLabel}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1 truncate">
+                          <Clock className="h-3 w-3 shrink-0" /> {item.timeLabel}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  </Link>
+                ))
+              ) : (
+                <div className="space-y-3 text-xs text-muted-foreground">
+                  <p>No scheduled tasks, study sessions, or reminders for today.</p>
+                  <Link href="/calendar" className="block">
+                    <Button variant="outline" size="sm" className="w-full">
+                      Plan in Calendar
+                    </Button>
+                  </Link>
                 </div>
-              ))}
+              )}
             </CardContent>
           </Card>
 
@@ -476,27 +591,35 @@ export default function DashboardPage() {
               <CardDescription>Topics needing attention</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 relative">
-              <div className="space-y-1">
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium text-foreground">Dynamic Programming</span>
-                </div>
-                <Progress value={25} className="h-1.5 bg-error/20 [&>div]:bg-error" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium text-foreground">DBMS Queries</span>
-                </div>
-                <Progress value={35} className="h-1.5 bg-error/20 [&>div]:bg-error" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium text-foreground">Quantitative Aptitude</span>
-                </div>
-                <Progress value={40} className="h-1.5 bg-warning/20 [&>div]:bg-warning" />
-              </div>
-              <Button variant="outline" className="w-full mt-4 border-error/30 text-error hover:bg-error/10 hover:text-error bg-background/50">
-                Practice Now
-              </Button>
+              {weakAreas.length > 0 ? (
+                <>
+                  {weakAreas.map((area) => (
+                    <div key={area.label} className="space-y-1">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium text-foreground truncate">{area.label}</span>
+                        <span className="text-xs text-muted-foreground">{area.score}%</span>
+                      </div>
+                      <Progress value={area.score} className="h-1.5 bg-error/20 [&>div]:bg-error" />
+                    </div>
+                  ))}
+                  <Link href={weakAreas[0].href} className="block">
+                    <Button variant="outline" className="w-full mt-2 border-error/30 text-error hover:bg-error/10 hover:text-error bg-background/50">
+                      Practice Now
+                    </Button>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    No weak areas flagged yet. Complete aptitude sessions, mock tests, or prep topics to surface topics needing focus.
+                  </p>
+                  <Link href="/aptitude" className="block">
+                    <Button variant="outline" className="w-full border-error/30 text-error hover:bg-error/10 hover:text-error bg-background/50">
+                      Start Practice
+                    </Button>
+                  </Link>
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -595,28 +718,40 @@ export default function DashboardPage() {
               <CardTitle>Recent Activity</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="relative border-l border-border ml-3 space-y-6">
-                <ActivityItem 
-                  icon={<Code2 className="h-4 w-4 text-primary" />} 
-                  title="Solved 'Two Sum'" 
-                  time="2 hours ago" 
-                />
-                <ActivityItem 
-                  icon={<BookOpen className="h-4 w-4 text-info" />} 
-                  title="Completed React Hooks module" 
-                  time="5 hours ago" 
-                />
-                <ActivityItem 
-                  icon={<Bookmark className="h-4 w-4 text-warning" />} 
-                  title="Bookmarked Software Engineer Intern at TechNova" 
-                  time="1 day ago" 
-                />
-                <ActivityItem 
-                  icon={<FileText className="h-4 w-4 text-success" />} 
-                  title="Updated Resume v2" 
-                  time="2 days ago" 
-                />
-              </div>
+              {recentTimeline.length > 0 ? (
+                <div className="relative border-l border-border ml-3 space-y-6">
+                  {recentTimeline.map((event) => {
+                    const icon =
+                      event.category === "coding" ? (
+                        <Code2 className="h-4 w-4 text-primary" />
+                      ) : event.category === "preparation" ? (
+                        <BookOpen className="h-4 w-4 text-info" />
+                      ) : event.category === "aptitude" ? (
+                        <Target className="h-4 w-4 text-warning" />
+                      ) : event.category === "application" ? (
+                        <Briefcase className="h-4 w-4 text-success" />
+                      ) : (
+                        <FileText className="h-4 w-4 text-primary" />
+                      );
+                    const dateLabel = Number.isNaN(Date.parse(event.timestamp))
+                      ? "Recently"
+                      : new Date(event.timestamp).toLocaleDateString();
+                    return (
+                      <Link key={event.id} href={event.href} className="block hover:opacity-85">
+                        <ActivityItem
+                          icon={icon}
+                          title={event.title}
+                          time={`${event.detail} • ${dateLabel}`}
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No recorded activity yet. Solve coding problems, complete quizzes, or apply to jobs to see recent progress here.
+                </p>
+              )}
             </CardContent>
           </Card>
 
