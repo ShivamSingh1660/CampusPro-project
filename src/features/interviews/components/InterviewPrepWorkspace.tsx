@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +22,7 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  ExternalLink,
   Lightbulb,
   Save,
   Search,
@@ -222,6 +224,25 @@ export function InterviewPrepWorkspace({
                   {topic}
                 </Badge>
               ))}
+            </div>
+          )}
+
+          {(activeSection === "HR" || activeSection === "Behavioral") && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2 text-xs">
+              <span className="text-muted-foreground">
+                Saved HR &amp; Behavioral answers stay synchronized with the{" "}
+                <strong className="text-foreground">
+                  HR &amp; Communication Studio
+                </strong>{" "}
+                (Self Introduction Builder &amp; Communication Exercises).
+              </span>
+              <Link
+                href="/communication"
+                className="font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+              >
+                Open Communication Studio
+                <ExternalLink className="h-3 w-3" />
+              </Link>
             </div>
           )}
         </CardContent>

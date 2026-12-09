@@ -15,6 +15,9 @@ export const STORAGE_KEYS = {
   CODING_ACTIVITY: "campuspro:coding_activity:v1",
   APTITUDE_SESSIONS: "campuspro:aptitude_sessions:v1",
   PREPARATION_PROGRESS: "campuspro:preparation_progress:v1",
+  MOCK_TEST_ACTIVE_SESSION: "campuspro:mock_test_active_session:v1",
+  // Dedicated versioned workspace for structured Self Introduction Builder & Communication Exercises
+  COMMUNICATION_WORKSPACE: "campuspro:communication_workspace:v1",
 } as const
 
 export interface VersionedEnvelope<T> {

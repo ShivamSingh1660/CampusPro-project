@@ -63,8 +63,17 @@ export function AnalyticsDashboardPage() {
     )
   }
 
-  const { overview, preparation, coding, aptitude, career, weeklyActivity, timeline } =
-    report
+  const {
+    overview,
+    preparation,
+    coding,
+    aptitude,
+    mockTests,
+    communication,
+    career,
+    weeklyActivity,
+    timeline,
+  } = report
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12 overflow-x-hidden">
@@ -430,6 +439,241 @@ export function AnalyticsDashboardPage() {
 
         <ActivityTimelineCard timeline={timeline} />
       </div>
+
+      {/* Mock Tests & Assessments Analytics */}
+      <Card className="border-border/80 bg-card/80">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Mock Tests & Assessments</CardTitle>
+              <CardDescription>
+                Completed mock tests tracked separately from Aptitude Practice without
+                double-counting
+              </CardDescription>
+            </div>
+            <Link href="/mock-tests">
+              <Button type="button" variant="outline" size="sm">
+                Open Mock Tests
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <MiniStat label="Mock Tests Completed" value={mockTests.testsCompleted} />
+            <MiniStat
+              label="Average Score"
+              value={
+                mockTests.averageScorePercent !== null
+                  ? `${mockTests.averageScorePercent}%`
+                  : "N/A"
+              }
+            />
+            <MiniStat
+              label="Average Accuracy"
+              value={
+                mockTests.averageAccuracyPercent !== null
+                  ? `${mockTests.averageAccuracyPercent}%`
+                  : "N/A"
+              }
+            />
+          </div>
+
+          {mockTests.hasRecordedData ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Performance by Category & Difficulty
+                </p>
+                <div className="space-y-2">
+                  {mockTests.byCategory.map((cat) => (
+                    <div
+                      key={cat.label}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-foreground truncate">
+                        {cat.label} ({cat.attempts})
+                      </span>
+                      <span className="text-muted-foreground shrink-0">
+                        Score {cat.averageScorePercent}% • Acc {cat.averageAccuracyPercent}%
+                      </span>
+                    </div>
+                  ))}
+                  {mockTests.byDifficulty.map((diff) => (
+                    <div
+                      key={diff.label}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-secondary/25 px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-foreground">
+                        Difficulty: {diff.label} ({diff.attempts})
+                      </span>
+                      <span className="text-muted-foreground">
+                        Score {diff.averageScorePercent}% • Acc {diff.averageAccuracyPercent}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {mockTests.weakTopics.length > 0 && (
+                  <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 space-y-1.5">
+                    <p className="text-xs font-semibold text-warning flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Weak Mock Test Topics (&lt; 60% accuracy)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mockTests.weakTopics.map((topic) => (
+                        <Badge
+                          key={topic.topic}
+                          variant="outline"
+                          className="border-warning/40 text-warning text-xs"
+                        >
+                          {topic.topic} ({topic.accuracy}%)
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Recent Mock Test Activity
+                </p>
+                <div className="space-y-2">
+                  {mockTests.recentTests.slice(0, 5).map((test) => (
+                    <div
+                      key={test.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground truncate">
+                          {test.testName || test.categoryLabel || test.category}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {formatCalendarDate(test.completedAt)}
+                        </p>
+                      </div>
+                      <Badge variant="secondary" className="shrink-0">
+                        {test.correct}/{test.totalQuestions} ({test.accuracy}%)
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No completed mock tests yet. Complete a timed assessment in Mock Tests to
+              view category, difficulty, and topic insights.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* HR & Communication Practice Analytics */}
+      <Card className="border-border/80 bg-card/80">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                HR &amp; Communication Practice
+              </CardTitle>
+              <CardDescription>
+                Synchronized HR &amp; Behavioral Q&amp;A progress alongside Communication
+                Exercises and Self Introduction Builder
+              </CardDescription>
+            </div>
+            <Link href="/communication">
+              <Button type="button" variant="outline" size="sm">
+                Open Communication Studio
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <MiniStat
+              label="HR Qs Practiced"
+              value={`${communication.hrQuestionsPracticedCount}/${communication.hrQuestionsTotal}`}
+            />
+            <MiniStat
+              label="Behavioral Qs"
+              value={`${communication.behavioralQuestionsPracticedCount}/${communication.behavioralQuestionsTotal}`}
+            />
+            <MiniStat
+              label="Exercises Done"
+              value={`${communication.exercisesCompletedCount}/${communication.exercisesTotal}`}
+            />
+            <MiniStat
+              label="Self-Intro Sections"
+              value={`${communication.selfIntroCompletedSections}/${communication.selfIntroTotalSections}`}
+            />
+          </div>
+
+          {communication.hasRecordedData ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Category-wise HR &amp; Behavioral Progress
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {communication.categoryProgress.map((cat) => (
+                    <div
+                      key={cat.category}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-foreground truncate">
+                        {cat.category}
+                      </span>
+                      <Badge variant="secondary" className="shrink-0">
+                        {cat.practicedCount}/{cat.totalQuestions}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Recent Communication Activity
+                </p>
+                {communication.recentPracticeItems.length > 0 ? (
+                  <div className="space-y-2">
+                    {communication.recentPracticeItems.slice(0, 5).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground truncate">
+                            {item.title}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {formatCalendarDate(item.updatedAt)}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">
+                          {item.statusLabel}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No recent communication practice activity yet.
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No HR or communication practice recorded yet. Practice HR/Behavioral
+              questions or complete clarity exercises in Communication Studio to track
+              insights here.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

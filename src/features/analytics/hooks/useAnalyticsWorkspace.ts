@@ -62,6 +62,8 @@ export function useAnalyticsWorkspace() {
       domainEvents.subscribe("coding:changed", () => void refresh()),
       domainEvents.subscribe("aptitude:changed", () => void refresh()),
       domainEvents.subscribe("preparation:changed", () => void refresh()),
+      domainEvents.subscribe("mockTest:submitted", () => void refresh()),
+      domainEvents.subscribe("communication:changed", () => void refresh()),
     ]
 
     return () => {

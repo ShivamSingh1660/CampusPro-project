@@ -294,7 +294,7 @@ export function PreparationSubjectChart({
       <CardContent>
         {!preparation.hasRecordedData ? (
           <EmptyChartState
-            message="No persisted preparation progress records exist yet. Preparation Hub currently displays static topic previews without stored completion tracking."
+            message="No preparation topics tracked yet. Open Preparation Hub to update topic statuses and record real progress."
             actionHref="/preparation"
             actionLabel="Open Preparation Hub"
           />

@@ -24,6 +24,9 @@ export interface AptitudeTopicResult {
   incorrect: number
 }
 
+export type SessionKind = "aptitude_practice" | "mock_test"
+export type MockTestDifficulty = "Mixed" | "Easy" | "Medium" | "Hard"
+
 export interface AptitudeSessionRecord {
   id: string
   userId: string
@@ -38,6 +41,13 @@ export interface AptitudeSessionRecord {
   timeSpentSeconds: number
   topicBreakdown: AptitudeTopicResult[]
   completedAt: string
+  sessionKind?: SessionKind
+  testName?: string
+  categoryLabel?: string
+  difficulty?: MockTestDifficulty
+  configuredDurationSeconds?: number
+  questionIds?: number[]
+  answers?: Record<number, number>
 }
 
 export type PreparationTopicStatus = "not_started" | "in_progress" | "completed"
@@ -48,8 +58,14 @@ export interface PreparationProgressRecord {
   subjectId: string
   subjectName: string
   topicName: string
+  topicId?: string
   status: PreparationTopicStatus
   progressPercent: number
+  markedForRevision?: boolean
+  notes?: string
+  revisionNotes?: string
+  lastStudiedAt?: string
+  lastCompletedAt?: string
   updatedAt: string
 }
 

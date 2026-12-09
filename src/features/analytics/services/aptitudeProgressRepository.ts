@@ -7,6 +7,7 @@ export type CreateAptitudeSessionInput = Omit<AptitudeSessionRecord, "id">
 
 export interface AptitudeProgressRepository {
   getAllByUser(userId: string): Promise<AptitudeSessionRecord[]>
+  getById(sessionId: string, userId: string): Promise<AptitudeSessionRecord | null>
   recordSession(input: CreateAptitudeSessionInput): Promise<AptitudeSessionRecord>
 }
 
@@ -56,7 +57,7 @@ export class LocalAptitudeProgressRepository implements AptitudeProgressReposito
       records
     )
     if (!result.ok) {
-      throw new Error(result.error || "Unable to persist aptitude session.")
+      throw new Error(result.error || "Unable to persist test session.")
     }
   }
 
@@ -66,20 +67,39 @@ export class LocalAptitudeProgressRepository implements AptitudeProgressReposito
       .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
   }
 
+  async getById(
+    sessionId: string,
+    userId: string
+  ): Promise<AptitudeSessionRecord | null> {
+    return (
+      this.readAll().find(
+        (session) => session.id === sessionId && session.userId === userId
+      ) ?? null
+    )
+  }
+
   async recordSession(
     input: CreateAptitudeSessionInput
   ): Promise<AptitudeSessionRecord> {
     const existingList = this.readAll()
     const created: AptitudeSessionRecord = {
       ...input,
-      id: createStableId("apt"),
+      id: createStableId(input.sessionKind === "mock_test" ? "mock" : "apt"),
     }
 
     this.writeAll([created, ...existingList])
-    domainEvents.emit("aptitude:changed", {
-      userId: created.userId,
-      sessionId: created.id,
-    })
+
+    if (created.sessionKind === "mock_test") {
+      domainEvents.emit("mockTest:submitted", {
+        userId: created.userId,
+        sessionId: created.id,
+      })
+    } else {
+      domainEvents.emit("aptitude:changed", {
+        userId: created.userId,
+        sessionId: created.id,
+      })
+    }
 
     return created
   }

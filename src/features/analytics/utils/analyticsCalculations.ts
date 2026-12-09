@@ -33,6 +33,26 @@ import {
   getTotalActiveOpportunities,
   getTotalSavedJobs,
 } from "@/features/jobs/utils/jobCalculations"
+import {
+  PREPARATION_SUBJECTS,
+  PREPARATION_TOPICS,
+} from "@/features/preparation/data/preparationSyllabus"
+import {
+  getOverallPreparationSummary,
+  getSubjectPreparationSummary,
+} from "@/features/preparation/utils/preparationCalculations"
+import {
+  computeMockTestAnalyticsSummary,
+  type MockTestAnalyticsSummary,
+} from "@/features/mock-tests/utils/mockTestCalculations"
+import { COMMUNICATION_EXERCISES } from "@/features/communication/data/communicationExercises"
+import { createEmptyWorkspace } from "@/features/communication/services/communicationRepository"
+import type { CommunicationWorkspaceRecord } from "@/features/communication/types/communication"
+import {
+  computeCommunicationAnalyticsSummary,
+  countCompletedSelfIntroSections,
+  type CommunicationAnalyticsSummary,
+} from "@/features/communication/utils/communicationCalculations"
 import type { UserProfile } from "@/features/profile/types/profile"
 import { calculateProfileCompletion } from "@/features/profile/utils/profileCalculations"
 import type { Difficulty, Problem } from "@/lib/mock-problems"
@@ -143,6 +163,8 @@ export interface FullAnalyticsReport {
   preparation: PreparationAnalyticsSummary
   coding: CodingAnalyticsSummary
   aptitude: AptitudeAnalyticsSummary
+  mockTests: MockTestAnalyticsSummary
+  communication: CommunicationAnalyticsSummary
   career: CareerAnalyticsSummary
   weeklyActivity: {
     hasActivity: boolean
@@ -151,75 +173,48 @@ export interface FullAnalyticsReport {
   timeline: ActivityTimelineItem[]
 }
 
-const PREPARATION_SUBJECTS_CATALOG = [
-  { id: "dsa", name: "DSA & Coding" },
-  { id: "aptitude", name: "Aptitude" },
-  { id: "core", name: "Core CS" },
-  { id: "tech-int", name: "Technical Interview" },
-  { id: "hr-int", name: "HR Interview" },
-  { id: "comm", name: "Communication" },
-]
-
 export function computePreparationAnalytics(
   records: PreparationProgressRecord[]
 ): PreparationAnalyticsSummary {
-  if (records.length === 0) {
+  const overall = getOverallPreparationSummary(
+    PREPARATION_SUBJECTS,
+    PREPARATION_TOPICS,
+    records
+  )
+
+  if (!overall.hasRecordedProgress) {
     return {
       hasRecordedData: false,
       overallProgressPercent: null,
       completedCount: 0,
       inProgressCount: 0,
-      notStartedCount: 0,
-      subjectBreakdown: PREPARATION_SUBJECTS_CATALOG.map((subj) => ({
-        subjectId: subj.id,
-        subjectName: subj.name,
-        completed: 0,
-        inProgress: 0,
-        notStarted: 0,
-        progressPercent: null,
-      })),
+      notStartedCount: overall.notStartedCount,
+      subjectBreakdown: PREPARATION_SUBJECTS.map((subj) => {
+        const sub = getSubjectPreparationSummary(subj, PREPARATION_TOPICS, [])
+        return {
+          subjectId: sub.subjectId,
+          subjectName: sub.subjectName,
+          completed: 0,
+          inProgress: 0,
+          notStarted: sub.totalTopics,
+          progressPercent: null,
+        }
+      }),
       recentlyCompleted: [],
       topicsNeedingAttention: [],
     }
   }
 
-  const completedCount = records.filter((r) => r.status === "completed").length
-  const inProgressCount = records.filter((r) => r.status === "in_progress").length
-  const notStartedCount = records.filter((r) => r.status === "not_started").length
-  const overallProgressPercent = Math.round(
-    records.reduce((sum, rec) => sum + rec.progressPercent, 0) / records.length
-  )
-
-  const bySubject = new Map<string, PreparationProgressRecord[]>()
-  for (const rec of records) {
-    const list = bySubject.get(rec.subjectId) ?? []
-    list.push(rec)
-    bySubject.set(rec.subjectId, list)
-  }
-
-  const subjectBreakdown: PreparationSubjectSummary[] = PREPARATION_SUBJECTS_CATALOG.map(
+  const subjectBreakdown: PreparationSubjectSummary[] = PREPARATION_SUBJECTS.map(
     (subj) => {
-      const items = bySubject.get(subj.id) ?? []
-      if (items.length === 0) {
-        return {
-          subjectId: subj.id,
-          subjectName: subj.name,
-          completed: 0,
-          inProgress: 0,
-          notStarted: 0,
-          progressPercent: null,
-        }
-      }
-      const avg = Math.round(
-        items.reduce((sum, i) => sum + i.progressPercent, 0) / items.length
-      )
+      const sub = getSubjectPreparationSummary(subj, PREPARATION_TOPICS, records)
       return {
-        subjectId: subj.id,
-        subjectName: subj.name,
-        completed: items.filter((i) => i.status === "completed").length,
-        inProgress: items.filter((i) => i.status === "in_progress").length,
-        notStarted: items.filter((i) => i.status === "not_started").length,
-        progressPercent: avg,
+        subjectId: sub.subjectId,
+        subjectName: sub.subjectName,
+        completed: sub.completedCount,
+        inProgress: sub.inProgressCount,
+        notStarted: sub.notStartedCount,
+        progressPercent: sub.completionPercentage,
       }
     }
   )
@@ -230,16 +225,20 @@ export function computePreparationAnalytics(
     .slice(0, 5)
 
   const topicsNeedingAttention = records
-    .filter((r) => r.status !== "completed" && r.progressPercent < 50)
+    .filter(
+      (r) =>
+        Boolean(r.markedForRevision) ||
+        (r.status !== "completed" && r.progressPercent < 50)
+    )
     .sort((a, b) => a.progressPercent - b.progressPercent)
     .slice(0, 5)
 
   return {
     hasRecordedData: true,
-    overallProgressPercent,
-    completedCount,
-    inProgressCount,
-    notStartedCount,
+    overallProgressPercent: overall.completionPercentage,
+    completedCount: overall.completedCount,
+    inProgressCount: overall.inProgressCount,
+    notStartedCount: overall.notStartedCount,
     subjectBreakdown,
     recentlyCompleted,
     topicsNeedingAttention,
@@ -335,8 +334,9 @@ export function computeCodingAnalytics(
 }
 
 export function computeAptitudeAnalytics(
-  sessions: AptitudeSessionRecord[]
+  allSessions: AptitudeSessionRecord[]
 ): AptitudeAnalyticsSummary {
+  const sessions = allSessions.filter((s) => s.sessionKind !== "mock_test")
   if (sessions.length === 0) {
     return {
       hasRecordedData: false,
@@ -477,6 +477,7 @@ export function buildActivityTimeline(params: {
   aptitudeSessions: AptitudeSessionRecord[]
   interviewPracticeRecords: QuestionPracticeRecord[]
   preparationRecords: PreparationProgressRecord[]
+  communicationWorkspace?: CommunicationWorkspaceRecord
 }): ActivityTimelineItem[] {
   const events: ActivityTimelineItem[] = []
 
@@ -544,15 +545,18 @@ export function buildActivityTimeline(params: {
   }
 
   for (const session of params.aptitudeSessions) {
+    const isMockTest = session.sessionKind === "mock_test"
     events.push({
       id: `tl_apt_${session.id}`,
       category: "aptitude",
-      title: `Completed ${session.category} Practice`,
+      title: isMockTest
+        ? `Completed Mock Test: ${session.testName || session.category}`
+        : `Completed ${session.category} Practice`,
       detail: `Score ${session.correct}/${session.totalQuestions} (${Math.round(
         session.accuracy
       )}% accuracy)`,
       timestamp: session.completedAt,
-      href: "/aptitude",
+      href: isMockTest ? "/mock-tests" : "/aptitude",
     })
   }
 
@@ -561,14 +565,47 @@ export function buildActivityTimeline(params: {
   )
   for (const prac of params.interviewPracticeRecords) {
     const q = questionLookup.get(prac.questionId)
+    const isCommTopic = q?.section === "HR" || q?.section === "Behavioral"
     events.push({
       id: `tl_iprac_${prac.id}`,
       category: "interview",
       title: `Interview Prep (${prac.status})`,
       detail: q ? `${q.section}: ${q.question}` : prac.questionId,
       timestamp: prac.updatedAt,
-      href: "/interviews",
+      href: isCommTopic ? "/communication" : "/interviews",
     })
+  }
+
+  if (params.communicationWorkspace) {
+    const exerciseById = new Map(COMMUNICATION_EXERCISES.map((ex) => [ex.id, ex]))
+    for (const ex of params.communicationWorkspace.exercises) {
+      if (!ex.completed && ex.responseDraft.trim().length === 0) continue
+      const def = exerciseById.get(ex.exerciseId)
+      events.push({
+        id: `tl_comm_ex_${ex.id}`,
+        category: "interview",
+        title: ex.completed
+          ? "Completed Communication Exercise"
+          : "Saved Communication Exercise Draft",
+        detail: def ? def.title : ex.exerciseId,
+        timestamp: ex.updatedAt,
+        href: "/communication",
+      })
+    }
+
+    const introFilled = countCompletedSelfIntroSections(
+      params.communicationWorkspace.selfIntro.sections
+    )
+    if (introFilled > 0) {
+      events.push({
+        id: `tl_comm_intro_${params.communicationWorkspace.userId}`,
+        category: "interview",
+        title: "Updated Self Introduction Builder",
+        detail: `${introFilled}/6 structured sections saved`,
+        timestamp: params.communicationWorkspace.selfIntro.updatedAt,
+        href: "/communication",
+      })
+    }
   }
 
   for (const prep of params.preparationRecords) {
@@ -636,6 +673,7 @@ export function buildFullAnalyticsReport(params: {
   codingRecords: CodingProblemRecord[]
   aptitudeSessions: AptitudeSessionRecord[]
   preparationRecords: PreparationProgressRecord[]
+  communicationWorkspace?: CommunicationWorkspaceRecord
   nowMs?: number
 }): FullAnalyticsReport {
   const nowMs = params.nowMs ?? Date.now()
@@ -650,6 +688,14 @@ export function buildFullAnalyticsReport(params: {
   const preparation = computePreparationAnalytics(params.preparationRecords)
   const coding = computeCodingAnalytics(params.catalogProblems, params.codingRecords)
   const aptitude = computeAptitudeAnalytics(params.aptitudeSessions)
+  const mockTests = computeMockTestAnalyticsSummary(params.aptitudeSessions)
+  const commWorkspace =
+    params.communicationWorkspace ??
+    createEmptyWorkspace(params.profile.userId)
+  const communication = computeCommunicationAnalyticsSummary({
+    practiceRecords: params.practiceRecords,
+    workspace: commWorkspace,
+  })
   const career = computeCareerAnalytics({
     jobs: params.jobs,
     savedJobs: params.savedJobs,
@@ -667,6 +713,7 @@ export function buildFullAnalyticsReport(params: {
     aptitudeSessions: params.aptitudeSessions,
     interviewPracticeRecords: params.practiceRecords,
     preparationRecords: params.preparationRecords,
+    communicationWorkspace: commWorkspace,
   })
 
   const weeklyActivity = buildWeeklyActivitySeries(timeline, nowMs)
@@ -684,6 +731,8 @@ export function buildFullAnalyticsReport(params: {
     preparation,
     coding,
     aptitude,
+    mockTests,
+    communication,
     career,
     weeklyActivity,
     timeline: timeline.slice(0, 15),

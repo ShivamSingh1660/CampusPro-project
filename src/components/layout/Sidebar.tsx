@@ -20,7 +20,9 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
-  Target
+  Target,
+  ClipboardCheck,
+  MessageSquareText,
 } from "lucide-react"
 
 export const sidebarItems = [
@@ -30,8 +32,10 @@ export const sidebarItems = [
   { name: "Preparation", href: "/preparation", icon: BookOpen },
   { name: "Coding", href: "/coding", icon: Code2 },
   { name: "Aptitude", href: "/aptitude", icon: Target },
+  { name: "Mock Tests", href: "/mock-tests", icon: ClipboardCheck },
   { name: "Resume Builder", href: "/resume", icon: FileBadge2 },
   { name: "Interviews", href: "/interviews", icon: Users },
+  { name: "Communication", href: "/communication", icon: MessageSquareText },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Calendar", href: "#", icon: Calendar },
   { name: "Bookmarks", href: "#", icon: Bookmark },

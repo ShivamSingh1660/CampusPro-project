@@ -25,6 +25,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_hr_1",
     section: "HR",
     topic: "Introduction",
+    hrCategory: "Self Introduction",
     question: "Tell me about yourself.",
     difficulty: "Easy",
     tips: [
@@ -39,6 +40,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_hr_2",
     section: "HR",
     topic: "Self-Awareness",
+    hrCategory: "Strengths and Weaknesses",
     question: "What are your strengths and weaknesses?",
     difficulty: "Medium",
     tips: [
@@ -50,6 +52,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_hr_3",
     section: "HR",
     topic: "Fit & Value",
+    hrCategory: "Company and Role Fit",
     question: "Why should we hire you?",
     difficulty: "Medium",
     tips: [
@@ -61,6 +64,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_hr_4",
     section: "HR",
     topic: "Company Research",
+    hrCategory: "Company and Role Fit",
     question: "Why do you want to join this company?",
     difficulty: "Easy",
     tips: [
@@ -72,6 +76,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_hr_5",
     section: "HR",
     topic: "Career Goals",
+    hrCategory: "Career Goals",
     question: "Where do you see yourself in five years?",
     difficulty: "Easy",
     tips: [
@@ -83,11 +88,25 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_hr_6",
     section: "HR",
     topic: "Challenges",
+    hrCategory: "Behavioral Questions",
     question: "Describe a challenging situation you handled.",
     difficulty: "Medium",
     tips: [
       "Use the STAR structure (Situation, Task, Action, Result).",
       "Keep 60% of the answer on your specific decisions and measurable result.",
+    ],
+  },
+  {
+    id: "prep_hr_sit_1",
+    section: "HR",
+    topic: "Situational Judgment",
+    hrCategory: "Situational Questions",
+    question:
+      "Suppose you realize two days before a project deadline that an important requirement will slip. How would you handle the situation?",
+    difficulty: "Medium",
+    tips: [
+      "Show proactive communication: inform stakeholders early with options rather than waiting until deadline day.",
+      "Propose a scoped fallback plan and prioritize core functionality.",
     ],
   },
 
@@ -205,6 +224,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_beh_team_1",
     section: "Behavioral",
     topic: "Teamwork",
+    hrCategory: "Teamwork",
     question:
       "Describe a time you collaborated across different roles or skill levels to ship a deliverable on time.",
     difficulty: "Medium",
@@ -217,6 +237,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_beh_lead_1",
     section: "Behavioral",
     topic: "Leadership",
+    hrCategory: "Leadership",
     question:
       "Tell me about a time you took ownership or stepped up to lead without being formally asked.",
     difficulty: "Medium",
@@ -229,6 +250,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_beh_prob_1",
     section: "Behavioral",
     topic: "Problem-solving",
+    hrCategory: "Problem Solving",
     question:
       "Tell me about a complex bug or ambiguous problem you solved under a tight deadline.",
     difficulty: "Medium",
@@ -241,6 +263,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_beh_conf_1",
     section: "Behavioral",
     topic: "Conflict handling",
+    hrCategory: "Conflict Resolution",
     question:
       "Describe a technical disagreement you had with a teammate. How did you resolve it constructively?",
     difficulty: "Hard",
@@ -253,6 +276,7 @@ export const INTERVIEW_PREP_QUESTIONS: InterviewPrepQuestion[] = [
     id: "prep_beh_adap_1",
     section: "Behavioral",
     topic: "Adaptability",
+    hrCategory: "Behavioral Questions",
     question:
       "Tell me about a time requirements changed mid-project or you had to learn an unfamiliar stack quickly.",
     difficulty: "Medium",

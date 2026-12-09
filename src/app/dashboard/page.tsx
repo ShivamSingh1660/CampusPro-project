@@ -72,6 +72,12 @@ export default function DashboardPage() {
     const unsubPrep = domainEvents.subscribe("preparation:changed", () => {
       void loadSummary();
     });
+    const unsubMockTest = domainEvents.subscribe("mockTest:submitted", () => {
+      void loadSummary();
+    });
+    const unsubCommunication = domainEvents.subscribe("communication:changed", () => {
+      void loadSummary();
+    });
 
     return () => {
       active = false;
@@ -83,6 +89,8 @@ export default function DashboardPage() {
       unsubCoding();
       unsubAptitude();
       unsubPrep();
+      unsubMockTest();
+      unsubCommunication();
     };
   }, []);
 
@@ -168,6 +176,74 @@ export default function DashboardPage() {
         />
       </div>
 
+      {/* Mock Tests Summary Strip */}
+      <div className="rounded-xl border border-border/80 bg-card/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Badge variant="secondary">Mock Tests</Badge>
+          {analyticsReport?.mockTests.hasRecordedData ? (
+            <span className="text-muted-foreground">
+              <strong className="text-foreground">
+                {analyticsReport.mockTests.testsCompleted}
+              </strong>{" "}
+              completed • Avg score{" "}
+              <strong className="text-foreground">
+                {analyticsReport.mockTests.averageScorePercent}%
+              </strong>{" "}
+              • Latest:{" "}
+              <strong className="text-foreground">
+                {analyticsReport.mockTests.recentTests[0]?.testName ||
+                  analyticsReport.mockTests.recentTests[0]?.category}
+              </strong>{" "}
+              ({analyticsReport.mockTests.recentTests[0]?.correct}/
+              {analyticsReport.mockTests.recentTests[0]?.totalQuestions})
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              No mock tests completed yet — take a timed placement assessment.
+            </span>
+          )}
+        </div>
+        <Link href="/mock-tests" className="shrink-0">
+          <Button variant="outline" size="sm">
+            Open Mock Tests
+          </Button>
+        </Link>
+      </div>
+
+      {/* HR & Communication Summary Strip */}
+      <div className="rounded-xl border border-border/80 bg-card/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Badge variant="secondary">Communication</Badge>
+          {analyticsReport?.communication.hasRecordedData ? (
+            <span className="text-muted-foreground">
+              <strong className="text-foreground">
+                {analyticsReport.communication.totalPracticedCount}/
+                {analyticsReport.communication.totalHrBehavioralQuestions}
+              </strong>{" "}
+              HR &amp; Behavioral Qs •{" "}
+              <strong className="text-foreground">
+                {analyticsReport.communication.exercisesCompletedCount}/
+                {analyticsReport.communication.exercisesTotal}
+              </strong>{" "}
+              exercises completed • Self-intro{" "}
+              <strong className="text-foreground">
+                {analyticsReport.communication.selfIntroCompletedSections}/
+                {analyticsReport.communication.selfIntroTotalSections}
+              </strong>
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              Practice HR &amp; Behavioral answers, build your self-introduction, and sharpen communication.
+            </span>
+          )}
+        </div>
+        <Link href="/communication" className="shrink-0">
+          <Button variant="outline" size="sm">
+            Open Communication
+          </Button>
+        </Link>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         {/* Left Column (Main Content) */}
@@ -204,15 +280,35 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-xl font-semibold tracking-tight">Continue Preparation</h3>
-              <Button variant="ghost" size="sm" className="gap-1">View All <ArrowRight className="h-4 w-4" /></Button>
+              <Link href="/preparation">
+                <Button variant="ghost" size="sm" className="gap-1">View All <ArrowRight className="h-4 w-4" /></Button>
+              </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <PrepCard title="DSA" progress={65} count="45/150 topics" icon={<Code2 className="h-5 w-5" />} />
-              <PrepCard title="DBMS" progress={80} count="24/30 topics" icon={<BookOpen className="h-5 w-5" />} />
-              <PrepCard title="Operating Systems" progress={40} count="12/30 topics" icon={<Target className="h-5 w-5" />} />
-              <PrepCard title="Computer Networks" progress={20} count="5/25 topics" icon={<Activity className="h-5 w-5" />} />
-              <PrepCard title="Aptitude" progress={50} count="10/20 topics" icon={<PlayCircle className="h-5 w-5" />} />
-              <PrepCard title="HR Interview" progress={10} count="1/10 topics" icon={<Briefcase className="h-5 w-5" />} />
+              {[
+                { id: "dsa", title: "DSA", icon: <Code2 className="h-5 w-5" /> },
+                { id: "dbms", title: "DBMS", icon: <BookOpen className="h-5 w-5" /> },
+                { id: "os", title: "Operating Systems", icon: <Target className="h-5 w-5" /> },
+                { id: "cn", title: "Computer Networks", icon: <Activity className="h-5 w-5" /> },
+                { id: "aptitude", title: "Aptitude", icon: <PlayCircle className="h-5 w-5" /> },
+                { id: "hr-int", title: "HR Interview", icon: <Briefcase className="h-5 w-5" /> },
+              ].map((item) => {
+                const sub = analyticsReport?.preparation.subjectBreakdown.find(
+                  (s) => s.subjectId === item.id
+                );
+                const total = sub ? sub.completed + sub.inProgress + sub.notStarted : 0;
+                const pct = sub?.progressPercent ?? 0;
+                return (
+                  <Link key={item.id} href={`/preparation/${item.id}`}>
+                    <PrepCard
+                      title={item.title}
+                      progress={pct}
+                      count={`${sub?.completed ?? 0}/${total} topics`}
+                      icon={item.icon}
+                    />
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

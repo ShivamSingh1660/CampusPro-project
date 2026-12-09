@@ -1,5 +1,7 @@
 import { INTERVIEW_PREP_QUESTIONS } from "@/features/interviews/data/interviewQuestions"
 import { interviewPracticeRepository } from "@/features/interviews/services/interviewPracticeRepository"
+import { PREPARATION_TOPICS } from "@/features/preparation/data/preparationSyllabus"
+import { getRecommendedTopicsForSkills } from "@/features/preparation/utils/preparationCalculations"
 import type { ProfileSkill } from "@/features/profile/types/profile"
 import { MOCK_PROBLEMS } from "@/lib/mock-problems"
 
@@ -97,8 +99,19 @@ export async function getPreparationAlignmentForSkills(
       })
     }
 
-    const isCoreSkill = CORE_CS_KEYWORDS.some((kw) => lower.includes(kw))
-    if (isCoreSkill) {
+    const matchingPrepTopics = getRecommendedTopicsForSkills(PREPARATION_TOPICS, [
+      skill.name,
+    ])
+    if (matchingPrepTopics.length > 0) {
+      const firstTopic = matchingPrepTopics[0]
+      relatedModules.push({
+        moduleName: "Preparation Hub",
+        href: `/preparation/${firstTopic.subjectId}`,
+        detail: `${matchingPrepTopics.length} matching topic${
+          matchingPrepTopics.length === 1 ? "" : "s"
+        }`,
+      })
+    } else if (CORE_CS_KEYWORDS.some((kw) => lower.includes(kw))) {
       relatedModules.push({
         moduleName: "Preparation Hub",
         href: "/preparation",

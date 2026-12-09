@@ -3,12 +3,28 @@ import type { Job } from "@/features/jobs/types/job"
 
 export type InterviewPracticeSection = "HR" | "Technical" | "Behavioral"
 
+export const HR_COMMUNICATION_CATEGORIES = [
+  "Self Introduction",
+  "Strengths and Weaknesses",
+  "Career Goals",
+  "Teamwork",
+  "Leadership",
+  "Conflict Resolution",
+  "Problem Solving",
+  "Company and Role Fit",
+  "Situational Questions",
+  "Behavioral Questions",
+] as const
+
+export type HrCommunicationCategory = (typeof HR_COMMUNICATION_CATEGORIES)[number]
+
 export type PracticeStatus = "Not Started" | "Practiced" | "Needs Improvement"
 
 export interface InterviewPrepQuestion {
   id: string
   section: InterviewPracticeSection
   topic: string
+  hrCategory?: HrCommunicationCategory
   question: string
   difficulty: "Easy" | "Medium" | "Hard"
   tips: string[]
