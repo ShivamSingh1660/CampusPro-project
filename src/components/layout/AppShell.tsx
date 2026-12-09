@@ -7,7 +7,7 @@ import { Header } from "@/components/layout/Header"
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible print:bg-white">
-      <div className="print:hidden">
+      <div className="print:hidden h-full shrink-0">
         <Sidebar />
       </div>
       <div className="flex w-0 flex-1 flex-col overflow-hidden print:block print:w-full print:overflow-visible">
