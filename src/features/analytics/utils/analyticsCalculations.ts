@@ -53,6 +53,12 @@ import {
   countCompletedSelfIntroSections,
   type CommunicationAnalyticsSummary,
 } from "@/features/communication/utils/communicationCalculations"
+import type { UserCompanyPrepRecord } from "@/features/companies/types/company"
+import {
+  buildCompanyCatalogFromJobs,
+  computeCompanyAnalyticsSummary,
+  type CompanyAnalyticsSummary,
+} from "@/features/companies/utils/companyCalculations"
 import type { UserProfile } from "@/features/profile/types/profile"
 import { calculateProfileCompletion } from "@/features/profile/utils/profileCalculations"
 import type { Difficulty, Problem } from "@/lib/mock-problems"
@@ -165,6 +171,7 @@ export interface FullAnalyticsReport {
   aptitude: AptitudeAnalyticsSummary
   mockTests: MockTestAnalyticsSummary
   communication: CommunicationAnalyticsSummary
+  companies: CompanyAnalyticsSummary
   career: CareerAnalyticsSummary
   weeklyActivity: {
     hasActivity: boolean
@@ -478,6 +485,8 @@ export function buildActivityTimeline(params: {
   interviewPracticeRecords: QuestionPracticeRecord[]
   preparationRecords: PreparationProgressRecord[]
   communicationWorkspace?: CommunicationWorkspaceRecord
+  companyPrepRecords?: UserCompanyPrepRecord[]
+  companyNameById?: Map<string, string>
 }): ActivityTimelineItem[] {
   const events: ActivityTimelineItem[] = []
 
@@ -623,6 +632,30 @@ export function buildActivityTimeline(params: {
     })
   }
 
+  if (params.companyPrepRecords) {
+    for (const cprep of params.companyPrepRecords) {
+      if (
+        !cprep.bookmarked &&
+        cprep.status === "Not Started" &&
+        cprep.checklistCompletedKeys.length === 0 &&
+        cprep.notes.length === 0
+      ) {
+        continue
+      }
+      if (!(Date.parse(cprep.updatedAt) > 0)) continue
+      const compName =
+        params.companyNameById?.get(cprep.companyId) ?? cprep.companyId
+      events.push({
+        id: `tl_comp_${cprep.id}`,
+        category: "application",
+        title: `Company Prep: ${compName}`,
+        detail: `${cprep.status} • ${cprep.checklistCompletedKeys.length}/8 checklist items`,
+        timestamp: cprep.updatedAt,
+        href: `/companies/${cprep.companyId}`,
+      })
+    }
+  }
+
   return events
     .filter((item) => !Number.isNaN(Date.parse(item.timestamp)))
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
@@ -674,6 +707,7 @@ export function buildFullAnalyticsReport(params: {
   aptitudeSessions: AptitudeSessionRecord[]
   preparationRecords: PreparationProgressRecord[]
   communicationWorkspace?: CommunicationWorkspaceRecord
+  companyPrepRecords?: UserCompanyPrepRecord[]
   nowMs?: number
 }): FullAnalyticsReport {
   const nowMs = params.nowMs ?? Date.now()
@@ -696,6 +730,13 @@ export function buildFullAnalyticsReport(params: {
     practiceRecords: params.practiceRecords,
     workspace: commWorkspace,
   })
+  const companyCatalog = buildCompanyCatalogFromJobs(params.jobs)
+  const companies = computeCompanyAnalyticsSummary({
+    companies: companyCatalog,
+    prepRecords: params.companyPrepRecords ?? [],
+    applications: params.applications,
+    jobs: params.jobs,
+  })
   const career = computeCareerAnalytics({
     jobs: params.jobs,
     savedJobs: params.savedJobs,
@@ -707,6 +748,10 @@ export function buildFullAnalyticsReport(params: {
   })
   const profileCompletion = calculateProfileCompletion(params.profile)
 
+  const companyNameById = new Map(
+    companyCatalog.map((comp) => [comp.companyId, comp.companyName])
+  )
+
   const timeline = buildActivityTimeline({
     trackedApplications,
     codingRecords: params.codingRecords,
@@ -714,6 +759,8 @@ export function buildFullAnalyticsReport(params: {
     interviewPracticeRecords: params.practiceRecords,
     preparationRecords: params.preparationRecords,
     communicationWorkspace: commWorkspace,
+    companyPrepRecords: params.companyPrepRecords,
+    companyNameById,
   })
 
   const weeklyActivity = buildWeeklyActivitySeries(timeline, nowMs)
@@ -733,6 +780,7 @@ export function buildFullAnalyticsReport(params: {
     aptitude,
     mockTests,
     communication,
+    companies,
     career,
     weeklyActivity,
     timeline: timeline.slice(0, 15),

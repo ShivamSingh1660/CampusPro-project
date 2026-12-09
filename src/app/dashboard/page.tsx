@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react"
 import Link from "next/link"
 import { analyticsService } from "@/features/analytics/services/analyticsService"
 import type { FullAnalyticsReport } from "@/features/analytics/utils/analyticsCalculations"
+import { calendarService } from "@/features/calendar/services/calendarService"
+import type { CalendarAgendaBuckets } from "@/features/calendar/types/calendar"
+import { formatShortDateFromKey } from "@/features/calendar/utils/dateUtils"
 import { jobService, type DashboardJobsSummary } from "@/features/jobs/services/jobService"
 import { domainEvents } from "@/shared/services/events/domainEvents"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -28,19 +31,22 @@ export default function DashboardPage() {
   const [bookmarkedJobs, setBookmarkedJobs] = useState<number[]>([]);
   const [jobsSummary, setJobsSummary] = useState<DashboardJobsSummary | null>(null);
   const [analyticsReport, setAnalyticsReport] = useState<FullAnalyticsReport | null>(null);
+  const [calendarSummary, setCalendarSummary] = useState<CalendarAgendaBuckets | null>(null);
 
   useEffect(() => {
     let active = true;
 
     async function loadSummary() {
       try {
-        const [summary, report] = await Promise.all([
+        const [summary, report, calSummary] = await Promise.all([
           jobService.getDashboardIntegrationSummary(),
           analyticsService.getAnalyticsReport(),
+          calendarService.getDashboardSummary(),
         ]);
         if (active) {
           setJobsSummary(summary);
           setAnalyticsReport(report);
+          setCalendarSummary(calSummary);
         }
       } catch {
         // Keep safe initial metrics if storage read fails
@@ -78,6 +84,18 @@ export default function DashboardPage() {
     const unsubCommunication = domainEvents.subscribe("communication:changed", () => {
       void loadSummary();
     });
+    const unsubCompanies = domainEvents.subscribe("companies:changed", () => {
+      void loadSummary();
+    });
+    const unsubStudy = domainEvents.subscribe("studySessions:changed", () => {
+      void loadSummary();
+    });
+    const unsubReminders = domainEvents.subscribe("reminders:changed", () => {
+      void loadSummary();
+    });
+    const unsubMockSession = domainEvents.subscribe("mockTest:sessionChanged", () => {
+      void loadSummary();
+    });
 
     return () => {
       active = false;
@@ -91,6 +109,10 @@ export default function DashboardPage() {
       unsubPrep();
       unsubMockTest();
       unsubCommunication();
+      unsubCompanies();
+      unsubStudy();
+      unsubReminders();
+      unsubMockSession();
     };
   }, []);
 
@@ -240,6 +262,42 @@ export default function DashboardPage() {
         <Link href="/communication" className="shrink-0">
           <Button variant="outline" size="sm">
             Open Communication
+          </Button>
+        </Link>
+      </div>
+
+      {/* Company Preparation Summary Strip */}
+      <div className="rounded-xl border border-border/80 bg-card/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Badge variant="secondary">Companies</Badge>
+          {analyticsReport?.companies.hasRecordedData ? (
+            <span className="text-muted-foreground">
+              <strong className="text-foreground">
+                {analyticsReport.companies.companiesExploredCount}/
+                {analyticsReport.companies.totalCompaniesInCatalog}
+              </strong>{" "}
+              explored •{" "}
+              <strong className="text-foreground">
+                {analyticsReport.companies.companiesBookmarkedCount}
+              </strong>{" "}
+              saved •{" "}
+              <strong className="text-foreground">
+                {analyticsReport.companies.companiesPreparingCount}
+              </strong>{" "}
+              preparing
+              {analyticsReport.companies.averageChecklistCompletionPercent !== null
+                ? ` • ${analyticsReport.companies.averageChecklistCompletionPercent}% avg checklist`
+                : ""}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              Explore target companies, review linked prep topics, and track checklists.
+            </span>
+          )}
+        </div>
+        <Link href="/companies" className="shrink-0">
+          <Button variant="outline" size="sm">
+            Open Companies
           </Button>
         </Link>
       </div>
@@ -442,41 +500,91 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Upcoming */}
+          {/* Upcoming Schedule (Synced from Unified Calendar) */}
           <Card>
-            <CardHeader className="pb-4">
+            <CardHeader className="pb-4 flex flex-row items-center justify-between gap-2">
               <CardTitle>Upcoming</CardTitle>
+              <Link href="/calendar" className="text-xs font-medium text-primary hover:underline">
+                Open Calendar
+              </Link>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex gap-4 items-start">
-                <div className="flex flex-col items-center justify-center bg-secondary rounded-md p-2 w-12 text-center border border-border/50">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase">Sep</span>
-                  <span className="text-lg font-bold text-foreground leading-tight">15</span>
+              {calendarSummary?.nextUpcomingEvent ? (
+                <div className="flex gap-4 items-start">
+                  <div className="flex flex-col items-center justify-center bg-primary/10 text-primary rounded-md p-2 w-12 text-center border border-primary/20 shrink-0">
+                    <span className="text-xs font-semibold uppercase">
+                      {formatShortDateFromKey(calendarSummary.nextUpcomingEvent.dateKey).month}
+                    </span>
+                    <span className="text-lg font-bold leading-tight">
+                      {formatShortDateFromKey(calendarSummary.nextUpcomingEvent.dateKey).day}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                      Next Upcoming Event
+                    </p>
+                    <h4 className="text-sm font-semibold truncate">
+                      {calendarSummary.nextUpcomingEvent.title}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      {calendarSummary.nextUpcomingEvent.timeLabel} •{" "}
+                      {calendarSummary.nextUpcomingEvent.subtitle}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-sm font-semibold">Mock Interview</h4>
-                  <p className="text-xs text-muted-foreground mt-0.5">System Design • 10:00 AM</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No upcoming events scheduled yet. Plan a study session or track an interview in Calendar.
+                </p>
+              )}
+
+              <div className="rounded-lg border border-border/70 bg-secondary/25 p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-foreground">
+                    Today&apos;s Study Sessions
+                  </span>
+                  <Badge variant="secondary">
+                    {calendarSummary?.todaysStudySessions.length ?? 0}
+                  </Badge>
                 </div>
+                {calendarSummary && calendarSummary.todaysStudySessions.length > 0 ? (
+                  <ul className="space-y-1 text-xs text-muted-foreground">
+                    {calendarSummary.todaysStudySessions.slice(0, 2).map((session) => (
+                      <li key={session.id} className="truncate">
+                        • {session.timeLabel}: {session.title} ({session.statusLabel})
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No study sessions scheduled for today.
+                  </p>
+                )}
               </div>
-              <div className="flex gap-4 items-start">
-                <div className="flex flex-col items-center justify-center bg-secondary rounded-md p-2 w-12 text-center border border-border/50">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase">Sep</span>
-                  <span className="text-lg font-bold text-foreground leading-tight">18</span>
+
+              <div className="rounded-lg border border-border/70 bg-secondary/25 p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-foreground">
+                    Upcoming Interviews
+                  </span>
+                  <Badge variant="secondary">
+                    {calendarSummary?.upcomingInterviews.length ?? 0}
+                  </Badge>
                 </div>
-                <div>
-                  <h4 className="text-sm font-semibold">TCS NQT Assessment</h4>
-                  <p className="text-xs text-muted-foreground mt-0.5">Online Proctored • 2:00 PM</p>
-                </div>
-              </div>
-              <div className="flex gap-4 items-start">
-                <div className="flex flex-col items-center justify-center bg-error/10 text-error rounded-md p-2 w-12 text-center border border-error/20">
-                  <span className="text-xs font-semibold uppercase">Sep</span>
-                  <span className="text-lg font-bold leading-tight">20</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold">Amazon Application</h4>
-                  <p className="text-xs text-muted-foreground mt-0.5">Deadline approaching</p>
-                </div>
+                {calendarSummary && calendarSummary.upcomingInterviews.length > 0 ? (
+                  <ul className="space-y-1 text-xs text-muted-foreground">
+                    {calendarSummary.upcomingInterviews.slice(0, 2).map((intv) => (
+                      <li key={intv.id} className="truncate">
+                        • {formatShortDateFromKey(intv.dateKey).month}{" "}
+                        {formatShortDateFromKey(intv.dateKey).day}: {intv.title}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No scheduled upcoming interviews.
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>

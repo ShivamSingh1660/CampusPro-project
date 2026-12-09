@@ -18,6 +18,10 @@ export const STORAGE_KEYS = {
   MOCK_TEST_ACTIVE_SESSION: "campuspro:mock_test_active_session:v1",
   // Dedicated versioned workspace for structured Self Introduction Builder & Communication Exercises
   COMMUNICATION_WORKSPACE: "campuspro:communication_workspace:v1",
+  // User-specific company bookmarks, personal notes, status, and checklists (separate from shared Jobs catalog)
+  COMPANY_PREP: "campuspro:company_prep:v1",
+  STUDY_SESSIONS: "campuspro:study_sessions:v1",
+  CALENDAR_REMINDERS: "campuspro:calendar_reminders:v1",
 } as const
 
 export interface VersionedEnvelope<T> {

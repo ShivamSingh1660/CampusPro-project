@@ -13,6 +13,7 @@ import {
 import { interviewChecklistRepository } from "@/features/interviews/services/interviewChecklistRepository"
 import { interviewPracticeRepository } from "@/features/interviews/services/interviewPracticeRepository"
 import { communicationRepository } from "@/features/communication/services/communicationRepository"
+import { companyPrepRepository } from "@/features/companies/services/companyPrepRepository"
 import { jobRepository } from "@/features/jobs/services/jobRepository"
 import { savedJobRepository } from "@/features/jobs/services/savedJobRepository"
 import { profileRepository } from "@/features/profile/services/profileRepository"
@@ -35,6 +36,7 @@ export const analyticsService = {
       aptitudeSessions,
       preparationRecords,
       communicationWorkspace,
+      companyPrepRecords,
     ] = await Promise.all([
       jobRepository.getAll(),
       savedJobRepository.getAllByUser(userId),
@@ -46,6 +48,7 @@ export const analyticsService = {
       aptitudeProgressRepository.getAllByUser(userId),
       preparationProgressRepository.getAllByUser(userId),
       communicationRepository.getByUser(userId),
+      companyPrepRepository.getAllByUser(userId),
     ])
 
     return buildFullAnalyticsReport({
@@ -60,6 +63,7 @@ export const analyticsService = {
       aptitudeSessions,
       preparationRecords,
       communicationWorkspace,
+      companyPrepRecords,
       nowMs,
     })
   },

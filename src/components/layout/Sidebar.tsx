@@ -23,11 +23,13 @@ import {
   Target,
   ClipboardCheck,
   MessageSquareText,
+  Building2,
 } from "lucide-react"
 
 export const sidebarItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Jobs & Internships", href: "/jobs", icon: Briefcase },
+  { name: "Companies", href: "/companies", icon: Building2 },
   { name: "Applications", href: "/applications", icon: FileText },
   { name: "Preparation", href: "/preparation", icon: BookOpen },
   { name: "Coding", href: "/coding", icon: Code2 },
@@ -37,7 +39,7 @@ export const sidebarItems = [
   { name: "Interviews", href: "/interviews", icon: Users },
   { name: "Communication", href: "/communication", icon: MessageSquareText },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "Calendar", href: "#", icon: Calendar },
+  { name: "Calendar", href: "/calendar", icon: Calendar },
   { name: "Bookmarks", href: "#", icon: Bookmark },
   { name: "AI Assistant", href: "#", icon: Bot },
 ]

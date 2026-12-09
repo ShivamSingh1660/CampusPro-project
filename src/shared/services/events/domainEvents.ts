@@ -16,6 +16,9 @@ export interface DomainEventMap {
   "mockTest:submitted": { userId: string; sessionId: string }
   "mockTest:sessionChanged": { userId: string }
   "communication:changed": { userId: string }
+  "companies:changed": { userId: string; companyId: string }
+  "studySessions:changed": { userId: string; sessionId: string }
+  "reminders:changed": { userId: string; reminderId: string }
 }
 
 export type DomainEventName = keyof DomainEventMap

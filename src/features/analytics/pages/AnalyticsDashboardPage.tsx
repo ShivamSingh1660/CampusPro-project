@@ -70,6 +70,7 @@ export function AnalyticsDashboardPage() {
     aptitude,
     mockTests,
     communication,
+    companies,
     career,
     weeklyActivity,
     timeline,
@@ -670,6 +671,122 @@ export function AnalyticsDashboardPage() {
               No HR or communication practice recorded yet. Practice HR/Behavioral
               questions or complete clarity exercises in Communication Studio to track
               insights here.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Company Preparation Analytics */}
+      <Card className="border-border/80 bg-card/80">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                Company Preparation &amp; Applications
+              </CardTitle>
+              <CardDescription>
+                Real company bookmarks, preparation checklists, and applications grouped
+                by company
+              </CardDescription>
+            </div>
+            <Link href="/companies">
+              <Button type="button" variant="outline" size="sm">
+                Open Companies
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <MiniStat
+              label="Companies Explored"
+              value={`${companies.companiesExploredCount}/${companies.totalCompaniesInCatalog}`}
+            />
+            <MiniStat
+              label="Bookmarked"
+              value={companies.companiesBookmarkedCount}
+            />
+            <MiniStat
+              label="Being Prepared For"
+              value={companies.companiesPreparingCount}
+            />
+            <MiniStat
+              label="Avg Checklist Done"
+              value={
+                companies.averageChecklistCompletionPercent !== null
+                  ? `${companies.averageChecklistCompletionPercent}%`
+                  : "N/A"
+              }
+            />
+          </div>
+
+          {companies.hasRecordedData ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Applications by Company
+                </p>
+                {companies.applicationsByCompany.length > 0 ? (
+                  <div className="space-y-2">
+                    {companies.applicationsByCompany.map((comp) => (
+                      <Link
+                        key={comp.companyId}
+                        href={`/companies/${comp.companyId}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs hover:border-primary/40 transition-colors"
+                      >
+                        <span className="font-medium text-foreground truncate">
+                          {comp.companyName}
+                        </span>
+                        <Badge variant="secondary" className="shrink-0">
+                          {comp.totalApplications} App(s) • {comp.latestStatus}
+                        </Badge>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No company applications recorded yet.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Recently Prepared Companies
+                </p>
+                {companies.recentPreparedCompanies.length > 0 ? (
+                  <div className="space-y-2">
+                    {companies.recentPreparedCompanies.map((comp) => (
+                      <Link
+                        key={comp.companyId}
+                        href={`/companies/${comp.companyId}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs hover:border-primary/40 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground truncate">
+                            {comp.companyName}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {formatCalendarDate(comp.updatedAt)}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">
+                          {comp.status} • {comp.checklistPercent}%
+                        </Badge>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No company checklists or bookmarks saved yet.
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No company preparation activity recorded yet. Explore target companies in
+              the Company Directory to track bookmarks, checklists, and applications.
             </p>
           )}
         </CardContent>
